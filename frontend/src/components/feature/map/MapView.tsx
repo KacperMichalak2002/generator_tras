@@ -1,4 +1,5 @@
 import {
+  GeolocateControl,
   LngLatBounds,
   MapLibreMap,
   NavigationControl,
@@ -16,6 +17,7 @@ import type { RouteCollection } from "../../../types/route";
 setWorkerUrl(workerUrl);
 
 const ROUTES_SOURCE = "routes";
+const GEOLOCATE_WAITING = "maplibregl-ctrl-geolocate-waiting";
 const EMPTY: RouteCollection = { type: "FeatureCollection", features: [] };
 
 function boundsOf(routes: RouteCollection): LngLatBounds | null {
@@ -43,6 +45,32 @@ function MapView() {
       zoom: DEFAULT_ZOOM,
     });
     instance.addControl(new NavigationControl(), "top-right");
+
+    const geolocate = new GeolocateControl({
+      positionOptions: {
+        enableHighAccuracy: false,
+        maximumAge: 5 * 60 * 1000,
+        timeout: 10_000,
+      },
+      trackUserLocation: false,
+      showAccuracyCircle: true,
+      fitBoundsOptions: { maxZoom: 14 },
+    });
+    instance.addControl(geolocate, "top-right");
+
+    const geolocateButton = instance
+      .getContainer()
+      .querySelector<HTMLButtonElement>(".maplibregl-ctrl-geolocate");
+    const setWaiting = (waiting: boolean) =>
+      geolocateButton?.classList.toggle(GEOLOCATE_WAITING, waiting);
+
+    geolocateButton?.addEventListener("click", () => setWaiting(true));
+    geolocate.on("geolocate", () => setWaiting(false));
+    geolocate.on("outofmaxbounds", () => setWaiting(false));
+    geolocate.on("error", (e) => {
+      setWaiting(false);
+      console.warn("Nie udało się pobrać lokalizacji:", e.message);
+    });
 
     instance.on("load", () => {
       instance.addSource(ROUTES_SOURCE, { type: "geojson", data: EMPTY });
