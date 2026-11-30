@@ -44,7 +44,7 @@ function MapView() {
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
     });
-    instance.addControl(new NavigationControl(), "top-right");
+    instance.addControl(new NavigationControl(), "bottom-right");
 
     const geolocate = new GeolocateControl({
       positionOptions: {
@@ -56,7 +56,7 @@ function MapView() {
       showAccuracyCircle: true,
       fitBoundsOptions: { maxZoom: 14 },
     });
-    instance.addControl(geolocate, "top-right");
+    instance.addControl(geolocate, "bottom-right");
 
     const geolocateButton = instance
       .getContainer()

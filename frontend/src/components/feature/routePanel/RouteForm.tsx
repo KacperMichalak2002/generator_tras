@@ -1,6 +1,6 @@
 import { faRoute } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import type { FormEvent } from "react";
+import type { SubmitEvent } from "react";
 import useGenerateRoutes from "../../../hooks/useGenerateRoutes";
 import { useRouteStore } from "../../../stores/routeStore";
 import type {
@@ -39,7 +39,7 @@ function RouteForm() {
     selectSubprofile(PROFILES[vehicle].subprofiles[0].id, vehicle);
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     generate(params);
   }

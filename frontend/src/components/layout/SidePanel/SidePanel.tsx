@@ -16,7 +16,7 @@ function SidePanel({ title, children, defaultOpen = true }: SidePanelProps) {
 
   return (
     <aside
-      className={`absolute top-1/2 left-4 z-10 flex max-h-[calc(100%-2rem)] w-[min(22.5rem,calc(100vw-3.5rem))] -translate-y-1/2 flex-col rounded-2xl bg-white shadow-lg transition-transform duration-250 ${
+      className={`absolute top-1/2 left-4 z-10 flex max-h-[calc(100%-8rem)] w-[min(22.5rem,calc(100vw-3.5rem))] -translate-y-1/2 flex-col rounded-2xl bg-white shadow-lg transition-transform duration-250 md:max-h-[calc(100%-2rem)] ${
         open ? "translate-x-0" : "translate-x-[calc(-100%-1rem)]"
       }`}
     >
