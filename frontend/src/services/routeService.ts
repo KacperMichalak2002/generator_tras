@@ -1,20 +1,47 @@
+import { isAxiosError } from "axios";
+import { LngLat } from "maplibre-gl";
+import { apiClient } from "../api/apiClient";
+import { DEFAULT_CENTER } from "../config/map";
 import type { RouteCollection, RouteParams } from "../types/route";
 import { parseRouteCollection } from "../utils/parseRouteCollections";
-import { pickFile } from "../utils/pickFile";
 
-export async function generateRoutes(
-  params: RouteParams,
-): Promise<RouteCollection | null> {
-  console.log("[route] parametry (na razie nieużywane):", params);
+export type GenerateRoutesInput = {
+  params: RouteParams;
+  start: [number, number] | null;
+  seed?: number;
+};
 
-  const file = await pickFile(".geojson,.json,application/geo+json");
-  if (!file) return null;
+export async function generateRoutes({
+  params,
+  start,
+  seed,
+}: GenerateRoutesInput): Promise<RouteCollection> {
+  const [lon, lat] = start ?? LngLat.convert(DEFAULT_CENTER).toArray();
 
-  let json: unknown;
   try {
-    json = JSON.parse(await file.text());
-  } catch {
-    throw new Error(`Plik ${file.name} nie jest poprawnym JSON-em`);
+    const { data } = await apiClient.post<unknown>(
+      "/routes/loop",
+      {
+        lat,
+        lon,
+        subprofile: params.subprofile,
+        distanceKm: params.distanceKm,
+        curviness: params.curviness,
+        avoidMainRoads: params.avoidMainRoads,
+        seed,
+      },
+      { timeout: 30_000 },
+    );
+    return parseRouteCollection(data);
+  } catch (error) {
+    if (isAxiosError(error)) {
+      const detail = error.response?.data?.detail;
+      throw new Error(
+        typeof detail === "string"
+          ? detail
+          : "Brak odpowiedzi serwera. Czy backend jest uruchomiony?",
+      );
+    }
+    throw error;
   }
-  return parseRouteCollection(json);
 }

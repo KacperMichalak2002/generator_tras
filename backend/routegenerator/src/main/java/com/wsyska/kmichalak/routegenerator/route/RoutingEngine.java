@@ -1,0 +1,89 @@
+package com.wsyska.kmichalak.routegenerator.route;
+
+import com.wsyska.kmichalak.routegenerator.graph.CsrGraph;
+import com.wsyska.kmichalak.routegenerator.graph.SpatialIndex;
+import com.wsyska.kmichalak.routegenerator.osm.GraphLoader;
+import com.wsyska.kmichalak.routegenerator.profile.ProfileCostFactory;
+import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
+import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@Component
+public class RoutingEngine {
+
+    private static final Logger log = LoggerFactory.getLogger(RoutingEngine.class);
+
+    public record Ready(CsrGraph graph, SpatialIndex index, LoopGenerator generator, Map<String, EdgeCost> costs) {
+    }
+
+    private final RoutingProperties properties;
+    private final ProfileCostFactory costFactory;
+
+    private volatile Ready ready;
+    private volatile String error;
+
+    public RoutingEngine(RoutingProperties properties, ProfileCostFactory costFactory) {
+        this.properties = properties;
+        this.costFactory = costFactory;
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void loadInBackground() {
+        Thread.ofPlatform().name("graph-loader").daemon(true).start(this::load);
+    }
+
+    private void load() {
+        Path pbf = Path.of(properties.pbf());
+        try {
+            log.info("Wczytywanie grafu z {}", pbf.toAbsolutePath());
+            GraphLoader.Loaded loaded = GraphLoader.load(pbf);
+            CsrGraph graph = loaded.graph();
+            SpatialIndex index = SpatialIndex.build(graph, 250);
+            LoopGenerator generator = new LoopGenerator(graph, index, LoopGenerator.Options.defaults());
+            ready = new Ready(graph, index, generator, Map.copyOf(costFactory.create(graph)));
+            log.info("Graf gotowy: {} węzłów, {} krawędzi, {} ms ({})",
+                    graph.nodeCount(), graph.edgeCount(), loaded.millis(), loaded.note());
+        } catch (Exception e) {
+            error = e.getMessage();
+            log.error("Nie udało się wczytać grafu z {}", pbf.toAbsolutePath(), e);
+        }
+    }
+
+    public Ready require() {
+        Ready current = ready;
+        if (current != null) {
+            return current;
+        }
+        if (error != null) {
+            throw new RouteGenerationException(HttpStatus.SERVICE_UNAVAILABLE, "GRAPH_UNAVAILABLE",
+                    "Nie udało się wczytać mapy: " + error);
+        }
+        throw new RouteGenerationException(HttpStatus.SERVICE_UNAVAILABLE, "GRAPH_LOADING",
+                "Mapa się jeszcze wczytuje, spróbuj za chwilę");
+    }
+
+    public Map<String, Object> status() {
+        Map<String, Object> status = new LinkedHashMap<>();
+        Ready current = ready;
+        status.put("ready", current != null);
+        status.put("pbf", Path.of(properties.pbf()).toAbsolutePath().toString());
+        if (current != null) {
+            status.put("nodes", current.graph().nodeCount());
+            status.put("edges", current.graph().edgeCount());
+            status.put("profiles", current.costs().keySet());
+        }
+        if (error != null) {
+            status.put("error", error);
+        }
+        return status;
+    }
+}
