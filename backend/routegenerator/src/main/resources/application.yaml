@@ -1,3 +1,8 @@
 spring:
   application:
     name: routegenerator
+
+routing:
+  pbf: data/poland.osm.pbf
+  snap-radius-m: 500
+  variants: 3

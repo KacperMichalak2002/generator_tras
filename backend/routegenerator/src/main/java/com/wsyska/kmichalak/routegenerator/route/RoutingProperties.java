@@ -1,0 +1,11 @@
+package com.wsyska.kmichalak.routegenerator.route;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+
+@ConfigurationProperties("routing")
+public record RoutingProperties(
+        @DefaultValue("data/swietokrzyskie-latest.osm.pbf") String pbf,
+        @DefaultValue("500") double snapRadiusM,
+        @DefaultValue("3") int variants) {
+}
