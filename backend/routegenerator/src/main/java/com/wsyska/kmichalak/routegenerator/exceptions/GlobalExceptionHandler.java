@@ -27,7 +27,27 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ProblemDetail handleUnreadable(HttpMessageNotReadableException e) {
+        RequestTooLargeException tooLarge = findCause(e, RequestTooLargeException.class);
+        if (tooLarge != null) {
+            return handleTooLarge(tooLarge);
+        }
         return problem(HttpStatus.BAD_REQUEST, "BAD_REQUEST_BODY", "Niepoprawny format danych żądania");
+    }
+
+    @ExceptionHandler(RequestTooLargeException.class)
+    public ProblemDetail handleTooLarge(RequestTooLargeException e) {
+        long maxMegabytes = e.maxBytes() / (1024 * 1024);
+        return problem(HttpStatus.CONTENT_TOO_LARGE, "PAYLOAD_TOO_LARGE",
+                "Żądanie jest za duże, limit to " + maxMegabytes + " MB");
+    }
+
+    private static <T extends Throwable> T findCause(Throwable error, Class<T> type) {
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            if (type.isInstance(current)) {
+                return type.cast(current);
+            }
+        }
+        return null;
     }
 
     public static ProblemDetail problem(HttpStatus status, String code, String detail) {

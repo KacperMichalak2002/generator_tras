@@ -109,6 +109,45 @@ class SavedRouteIntegrationTest {
     }
 
     @Test
+    void rejectsPositionsWithExtraOrNonNumericValues() throws Exception {
+        mvc.perform(as(ala, post("/api/me/routes"))
+                        .content(body("Za dużo", "bike_road",
+                                "{\"type\":\"LineString\",\"coordinates\":[[20.6,50.8,100,\"x\"],[20.7,50.9]]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_GEOMETRY"));
+        mvc.perform(as(ala, post("/api/me/routes"))
+                        .content(body("Tekst", "bike_road",
+                                "{\"type\":\"LineString\",\"coordinates\":[[20.6,\"50.8\"],[20.7,50.9]]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_GEOMETRY"));
+    }
+
+    @Test
+    void storesOnlyTheNormalizedLineString() throws Exception {
+        String geometry = "{\"type\":\"LineString\",\"extra\":{\"a\":1},\"coordinates\":[[20,50,210.5],[21,51]]}";
+        String response = mvc.perform(as(ala, post("/api/me/routes")).content(body("Czysta", "bike_road", geometry)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(response, "$.id")).longValue();
+
+        mvc.perform(as(ala, get("/api/me/routes/" + id)))
+                .andExpect(jsonPath("$.geometry.extra").doesNotExist())
+                .andExpect(jsonPath("$.geometry.coordinates[0][0]").value(20.0))
+                .andExpect(jsonPath("$.geometry.coordinates[0][2]").value(210.5))
+                .andExpect(jsonPath("$.geometry.coordinates[1]", hasSize(2)));
+    }
+
+    @Test
+    void rejectsTooLargeRequestBody() throws Exception {
+        String padding = "x".repeat(5 * 1024 * 1024);
+        String oversized = "{\"type\":\"LineString\",\"pad\":\"" + padding + "\",\"coordinates\":[[20,50],[21,51]]}";
+
+        mvc.perform(as(ala, post("/api/me/routes")).content(body("Duża", "bike_road", oversized)))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
+    }
+
+    @Test
     void exportsRouteAsGpxAttachment() throws Exception {
         long id = save(ala, "Pętla wokół Kielc");
 

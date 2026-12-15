@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 
@@ -57,7 +59,7 @@ public class SavedRouteServiceImpl implements SavedRouteService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_PROFILE",
                     "Nieznany podprofil: " + request.subprofile());
         }
-        validateLineString(request.geometry());
+        String geometry = normalizedLineString(request.geometry());
         if (!users.existsById(userId)) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "ACCOUNT_NOT_FOUND",
                     "Konto nie istnieje, zaloguj się ponownie");
@@ -71,7 +73,7 @@ public class SavedRouteServiceImpl implements SavedRouteService {
         route.setStartLat(request.startLat());
         route.setStartLon(request.startLon());
         route.setSeed(request.seed());
-        route.setGeometry(request.geometry().toString());
+        route.setGeometry(geometry);
         return SavedRouteDetails.from(routes.saveAndFlush(route));
     }
 
@@ -108,7 +110,7 @@ public class SavedRouteServiceImpl implements SavedRouteService {
                         "Nie znaleziono zapisanej trasy"));
     }
 
-    private static void validateLineString(JsonNode geometry) {
+    private String normalizedLineString(JsonNode geometry) {
         JsonNode coordinates = geometry.path("coordinates");
         boolean valid = geometry.isObject()
                 && "LineString".equals(geometry.path("type").asString(""))
@@ -116,17 +118,34 @@ public class SavedRouteServiceImpl implements SavedRouteService {
                 && coordinates.size() >= 2
                 && coordinates.size() <= MAX_POINTS;
         for (int i = 0; valid && i < coordinates.size(); i++) {
-            valid = isLonLat(coordinates.get(i));
+            valid = isPosition(coordinates.get(i));
         }
         if (!valid) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_GEOMETRY",
-                    "Geometria trasy musi być linią GeoJSON (LineString) z 2-" + MAX_POINTS + " punktami");
+                    "Geometria trasy musi być linią GeoJSON (LineString) z 2-" + MAX_POINTS
+                            + " punktami [lon, lat] lub [lon, lat, wysokość]");
         }
+
+        ObjectNode line = objectMapper.createObjectNode();
+        line.put("type", "LineString");
+        ArrayNode positions = line.putArray("coordinates");
+        for (JsonNode point : coordinates) {
+            ArrayNode position = positions.addArray();
+            for (JsonNode value : point) {
+                position.add(value.asDouble());
+            }
+        }
+        return line.toString();
     }
 
-    private static boolean isLonLat(JsonNode point) {
-        if (!point.isArray() || point.size() < 2 || !point.get(0).isNumber() || !point.get(1).isNumber()) {
+    private static boolean isPosition(JsonNode point) {
+        if (!point.isArray() || point.size() < 2 || point.size() > 3) {
             return false;
+        }
+        for (JsonNode value : point) {
+            if (!value.isNumber() || !Double.isFinite(value.asDouble())) {
+                return false;
+            }
         }
         double lon = point.get(0).asDouble();
         double lat = point.get(1).asDouble();
