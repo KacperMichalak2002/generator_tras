@@ -23,6 +23,7 @@ export type RouteProperties = {
   deviationPct?: number;
   stroke?: string;
   "stroke-width"?: number;
+  "line-opacity"?: number;
 };
 
 export type RouteCollection = FeatureCollection<LineString, RouteProperties>;

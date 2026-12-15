@@ -30,8 +30,25 @@ function boundsOf(routes: RouteCollection): LngLatBounds | null {
   return bounds.isEmpty() ? null : bounds;
 }
 
+const DIMMED_OPACITY = 0.3;
+
+function highlight(
+  routes: RouteCollection,
+  selected: number | null,
+): RouteCollection {
+  if (selected === null || !routes.features[selected]) return routes;
+  const dimmed = routes.features
+    .filter((_, i) => i !== selected)
+    .map((f) => ({
+      ...f,
+      properties: { ...f.properties, "line-opacity": DIMMED_OPACITY },
+    }));
+  return { ...routes, features: [...dimmed, routes.features[selected]] };
+}
+
 function MapView() {
   const routes = useRouteStore((s) => s.routes);
+  const selectedVariant = useRouteStore((s) => s.selectedVariant);
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
 
@@ -82,7 +99,7 @@ function MapView() {
         paint: {
           "line-color": ["coalesce", ["get", "stroke"], "#1a73e8"],
           "line-width": ["coalesce", ["get", "stroke-width"], 4],
-          "line-opacity": 0.85,
+          "line-opacity": ["coalesce", ["get", "line-opacity"], 0.85],
         },
       });
       setMap(instance);
@@ -93,8 +110,13 @@ function MapView() {
 
   useEffect(() => {
     if (!map) return;
-    map.getSource<GeoJSONSource>(ROUTES_SOURCE)?.setData(routes ?? EMPTY);
+    map
+      .getSource<GeoJSONSource>(ROUTES_SOURCE)
+      ?.setData(routes ? highlight(routes, selectedVariant) : EMPTY);
+  }, [map, routes, selectedVariant]);
 
+  useEffect(() => {
+    if (!map) return;
     const bounds = routes && boundsOf(routes);
     if (bounds) {
       const left = window.innerWidth >= 768 ? 420 : 40;

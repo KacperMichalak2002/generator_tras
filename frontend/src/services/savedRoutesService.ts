@@ -1,5 +1,7 @@
+import type { LineString } from "geojson";
 import { apiClient } from "../api/apiClient";
 import { vehicleOf } from "../components/feature/routePanel/routeProfiles";
+import type { SubprofileId } from "../types/route";
 import type {
   SavedRoute,
   SavedRouteDetails,
@@ -38,4 +40,18 @@ export function renameSavedRoute(
 
 export async function deleteSavedRoute(id: number): Promise<void> {
   await request(() => apiClient.delete(`/me/routes/${id}`));
+}
+
+export type SaveRouteInput = {
+  name: string;
+  subprofile: SubprofileId;
+  distanceKm: number;
+  startLat: number;
+  startLon: number;
+  seed: number | null;
+  geometry: LineString;
+};
+
+export function saveRoute(input: SaveRouteInput): Promise<SavedRouteDetails> {
+  return request(() => apiClient.post<SavedRouteDetails>("/me/routes", input));
 }

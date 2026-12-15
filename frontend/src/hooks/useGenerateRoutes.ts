@@ -1,12 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
-import { generateRoutes } from "../services/routeService";
+import { generateRoutes, resolveStart } from "../services/routeService";
 import { useRouteStore } from "../stores/routeStore";
 import type { RouteParams } from "../types/route";
 
 function useGenerateRoutes() {
   const mutation = useMutation({
     mutationFn: generateRoutes,
-    onSuccess: (data) => useRouteStore.getState().setRoutes(data),
+    onSuccess: (data, { params, start }) =>
+      useRouteStore.getState().setRoutes(data, {
+        subprofile: params.subprofile,
+        distanceKm: params.distanceKm,
+        start: resolveStart(start),
+      }),
   });
 
   return {

@@ -11,12 +11,16 @@ export type GenerateRoutesInput = {
   seed?: number;
 };
 
+export function resolveStart(start: [number, number] | null): [number, number] {
+  return start ?? LngLat.convert(DEFAULT_CENTER).toArray();
+}
+
 export async function generateRoutes({
   params,
   start,
   seed,
 }: GenerateRoutesInput): Promise<RouteCollection> {
-  const [lon, lat] = start ?? LngLat.convert(DEFAULT_CENTER).toArray();
+  const [lon, lat] = resolveStart(start);
 
   try {
     const { data } = await apiClient.post<unknown>(
