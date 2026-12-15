@@ -1,11 +1,13 @@
-package com.wsyska.kmichalak.routegenerator.route;
+package com.wsyska.kmichalak.routegenerator.services.impl;
 
+import com.wsyska.kmichalak.routegenerator.config.RoutingProperties;
+import com.wsyska.kmichalak.routegenerator.exceptions.ApiException;
 import com.wsyska.kmichalak.routegenerator.graph.CsrGraph;
 import com.wsyska.kmichalak.routegenerator.graph.SpatialIndex;
 import com.wsyska.kmichalak.routegenerator.osm.GraphLoader;
 import com.wsyska.kmichalak.routegenerator.profile.ProfileCostFactory;
-import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
 import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
+import com.wsyska.kmichalak.routegenerator.services.RoutingEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -18,12 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Component
-public class RoutingEngine {
+public class RoutingEngineImpl implements RoutingEngine {
 
-    private static final Logger log = LoggerFactory.getLogger(RoutingEngine.class);
-
-    public record Ready(CsrGraph graph, SpatialIndex index, LoopGenerator generator, Map<String, EdgeCost> costs) {
-    }
+    private static final Logger log = LoggerFactory.getLogger(RoutingEngineImpl.class);
 
     private final RoutingProperties properties;
     private final ProfileCostFactory costFactory;
@@ -31,7 +30,7 @@ public class RoutingEngine {
     private volatile Ready ready;
     private volatile String error;
 
-    public RoutingEngine(RoutingProperties properties, ProfileCostFactory costFactory) {
+    public RoutingEngineImpl(RoutingProperties properties, ProfileCostFactory costFactory) {
         this.properties = properties;
         this.costFactory = costFactory;
     }
@@ -58,19 +57,21 @@ public class RoutingEngine {
         }
     }
 
+    @Override
     public Ready require() {
         Ready current = ready;
         if (current != null) {
             return current;
         }
         if (error != null) {
-            throw new RouteGenerationException(HttpStatus.SERVICE_UNAVAILABLE, "GRAPH_UNAVAILABLE",
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "GRAPH_UNAVAILABLE",
                     "Nie udało się wczytać mapy: " + error);
         }
-        throw new RouteGenerationException(HttpStatus.SERVICE_UNAVAILABLE, "GRAPH_LOADING",
+        throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "GRAPH_LOADING",
                 "Mapa się jeszcze wczytuje, spróbuj za chwilę");
     }
 
+    @Override
     public Map<String, Object> status() {
         Map<String, Object> status = new LinkedHashMap<>();
         Ready current = ready;

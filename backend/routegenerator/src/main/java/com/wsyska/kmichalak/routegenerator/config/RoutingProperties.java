@@ -1,4 +1,4 @@
-package com.wsyska.kmichalak.routegenerator.route;
+package com.wsyska.kmichalak.routegenerator.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

@@ -1,4 +1,4 @@
-package com.wsyska.kmichalak.routegenerator.health;
+package com.wsyska.kmichalak.routegenerator.controllers;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;

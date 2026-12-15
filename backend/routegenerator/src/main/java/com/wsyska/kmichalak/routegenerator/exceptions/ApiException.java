@@ -1,13 +1,13 @@
-package com.wsyska.kmichalak.routegenerator.route;
+package com.wsyska.kmichalak.routegenerator.exceptions;
 
 import org.springframework.http.HttpStatus;
 
-public class RouteGenerationException extends RuntimeException {
+public class ApiException extends RuntimeException {
 
     private final HttpStatus status;
     private final String code;
 
-    public RouteGenerationException(HttpStatus status, String code, String message) {
+    public ApiException(HttpStatus status, String code, String message) {
         super(message);
         this.status = status;
         this.code = code;

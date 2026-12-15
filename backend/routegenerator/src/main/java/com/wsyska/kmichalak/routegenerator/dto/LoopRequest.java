@@ -1,4 +1,4 @@
-package com.wsyska.kmichalak.routegenerator.route;
+package com.wsyska.kmichalak.routegenerator.dto;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;

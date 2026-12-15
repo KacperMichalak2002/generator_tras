@@ -1,4 +1,4 @@
-package com.wsyska.kmichalak.routegenerator.route;
+package com.wsyska.kmichalak.routegenerator.exceptions;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -9,11 +9,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
 
-@RestControllerAdvice(assignableTypes = RouteController.class)
-public class RouteExceptionHandler {
+@RestControllerAdvice
+public class GlobalExceptionHandler {
 
-    @ExceptionHandler(RouteGenerationException.class)
-    public ProblemDetail handleRouteError(RouteGenerationException e) {
+    @ExceptionHandler(ApiException.class)
+    public ProblemDetail handleApiError(ApiException e) {
         return problem(e.status(), e.code(), e.getMessage());
     }
 
@@ -30,7 +30,7 @@ public class RouteExceptionHandler {
         return problem(HttpStatus.BAD_REQUEST, "BAD_REQUEST_BODY", "Niepoprawny format danych żądania");
     }
 
-    private static ProblemDetail problem(HttpStatus status, String code, String detail) {
+    public static ProblemDetail problem(HttpStatus status, String code, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty("code", code);
         return problem;

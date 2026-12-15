@@ -1,9 +1,14 @@
-package com.wsyska.kmichalak.routegenerator.route;
+package com.wsyska.kmichalak.routegenerator.services.impl;
 
+import com.wsyska.kmichalak.routegenerator.config.RoutingProperties;
+import com.wsyska.kmichalak.routegenerator.dto.LoopRequest;
+import com.wsyska.kmichalak.routegenerator.exceptions.ApiException;
 import com.wsyska.kmichalak.routegenerator.graph.Graph;
 import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
 import com.wsyska.kmichalak.routegenerator.routing.GeoJson;
 import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
+import com.wsyska.kmichalak.routegenerator.services.RouteService;
+import com.wsyska.kmichalak.routegenerator.services.RoutingEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -19,9 +24,9 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.IntStream;
 
 @Service
-public class RouteService {
+public class RouteServiceImpl implements RouteService {
 
-    private static final Logger log = LoggerFactory.getLogger(RouteService.class);
+    private static final Logger log = LoggerFactory.getLogger(RouteServiceImpl.class);
 
     private static final String[] COLORS = {"#e41a1c", "#377eb8", "#4daf4a", "#984ea3", "#ff7f00"};
 
@@ -38,25 +43,26 @@ public class RouteService {
     private final RoutingEngine engine;
     private final RoutingProperties properties;
 
-    public RouteService(RoutingEngine engine, RoutingProperties properties) {
+    public RouteServiceImpl(RoutingEngine engine, RoutingProperties properties) {
         this.engine = engine;
         this.properties = properties;
     }
 
+    @Override
     public String generateLoop(LoopRequest request) {
         RoutingEngine.Ready ready = engine.require();
         String profile = request.subprofile();
 
         EdgeCost cost = ready.costs().get(profile);
         if (cost == null) {
-            throw new RouteGenerationException(HttpStatus.BAD_REQUEST, "UNKNOWN_PROFILE",
+            throw new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_PROFILE",
                     "Nieznany podprofil: " + profile);
         }
 
         Range range = DISTANCE_LIMITS_KM.get(profile);
         double km = request.distanceKm();
         if (range != null && (km < range.minKm() || km > range.maxKm())) {
-            throw new RouteGenerationException(HttpStatus.BAD_REQUEST, "DISTANCE_OUT_OF_RANGE",
+            throw new ApiException(HttpStatus.BAD_REQUEST, "DISTANCE_OUT_OF_RANGE",
                     String.format(Locale.ROOT, "Dystans dla tego profilu musi mieścić się w zakresie %.0f–%.0f km",
                             range.minKm(), range.maxKm()));
         }
@@ -65,7 +71,7 @@ public class RouteService {
         int start = ready.index().nearest(request.lat(), request.lon(), properties.snapRadiusM(),
                 v -> hasUsableEdge(graph, cost, v));
         if (start < 0) {
-            throw new RouteGenerationException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_ROAD_NEAR_START",
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_ROAD_NEAR_START",
                     String.format(Locale.ROOT,
                             "W promieniu %.0f m od punktu startu nie ma drogi dostępnej dla wybranego profilu",
                             properties.snapRadiusM()));
@@ -102,7 +108,7 @@ public class RouteService {
                 km, profile, seed, features.size(), results.size(), ms);
 
         if (features.isEmpty()) {
-            throw new RouteGenerationException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_LOOP",
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_LOOP",
                     String.format(Locale.ROOT,
                             "Nie udało się wygenerować pętli %.0f km z tego punktu. Spróbuj innego startu albo krótszego dystansu",
                             km));
