@@ -10,3 +10,8 @@ routing:
   pbf: data/poland.osm.pbf
   snap-radius-m: 500
   variants: 3
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-change-me-before-deploying-0123456789}
+    ttl: 7d
