@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { queryClient } from "../api/queryClient";
 import type { User } from "../types/user";
 import { isTokenExpired } from "../utils/jwt";
+import { useRouteStore } from "./routeStore";
 
 type AuthState = {
   token: string | null;
@@ -24,6 +25,7 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         set({ token: null, user: null });
         queryClient.clear();
+        useRouteStore.getState().clearRoutes();
       },
     }),
     {

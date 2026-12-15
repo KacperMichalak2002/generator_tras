@@ -25,11 +25,14 @@ type RouteState = {
   routes: RouteCollection | null;
   origin: RouteOrigin | null;
   selectedVariant: number | null;
+  savedVariants: number[];
 
   updateParams: (patch: Partial<RouteParams>) => void;
   setStart: (start: [number, number] | null) => void;
   setRoutes: (routes: RouteCollection, origin: RouteOrigin | null) => void;
+  clearRoutes: () => void;
   selectVariant: (variant: number | null) => void;
+  markVariantSaved: (routes: RouteCollection, variant: number) => void;
 };
 
 export const useRouteStore = create<RouteState>()((set) => ({
@@ -38,10 +41,19 @@ export const useRouteStore = create<RouteState>()((set) => ({
   routes: null,
   origin: null,
   selectedVariant: null,
+  savedVariants: [],
 
   updateParams: (patch) => set((s) => ({ params: { ...s.params, ...patch } })),
   setStart: (start) => set({ start }),
   setRoutes: (routes, origin) =>
-    set({ routes, origin, selectedVariant: null }),
+    set({ routes, origin, selectedVariant: null, savedVariants: [] }),
+  clearRoutes: () =>
+    set({ routes: null, origin: null, selectedVariant: null, savedVariants: [] }),
   selectVariant: (selectedVariant) => set({ selectedVariant }),
+  markVariantSaved: (routes, variant) =>
+    set((s) =>
+      s.routes === routes && !s.savedVariants.includes(variant)
+        ? { savedVariants: [...s.savedVariants, variant] }
+        : {},
+    ),
 }));

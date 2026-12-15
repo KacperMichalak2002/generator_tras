@@ -1,6 +1,5 @@
 import { faCheck, faFloppyDisk } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useState } from "react";
 import { Link } from "react-router";
 import useSaveRoute from "../../../hooks/useSaveRoute";
 import { useAuthStore } from "../../../stores/authStore";
@@ -27,17 +26,14 @@ function VariantList() {
   const origin = useRouteStore((s) => s.origin);
   const selectedVariant = useRouteStore((s) => s.selectedVariant);
   const selectVariant = useRouteStore((s) => s.selectVariant);
+  const savedVariants = useRouteStore((s) => s.savedVariants);
+  const markVariantSaved = useRouteStore((s) => s.markVariantSaved);
   const user = useAuthStore((s) => s.user);
   const saveRoute = useSaveRoute();
-  const [saved, setSaved] = useState<{
-    routes: RouteCollection | null;
-    indexes: number[];
-  }>({ routes: null, indexes: [] });
 
   if (!routes || routes.features.length === 0) return null;
 
-  const isSaved = (index: number) =>
-    saved.routes === routes && saved.indexes.includes(index);
+  const isSaved = (index: number) => savedVariants.includes(index);
 
   function handleSave(feature: RouteFeature, index: number) {
     if (!origin || !routes) return;
@@ -59,11 +55,7 @@ function VariantList() {
         geometry: feature.geometry,
       },
       {
-        onSuccess: () =>
-          setSaved((s) => ({
-            routes,
-            indexes: s.routes === routes ? [...s.indexes, index] : [index],
-          })),
+        onSuccess: () => markVariantSaved(routes, index),
       },
     );
   }
