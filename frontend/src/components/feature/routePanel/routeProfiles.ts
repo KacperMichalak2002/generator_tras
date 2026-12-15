@@ -37,6 +37,14 @@ export const PROFILES: Record<
 
 export const VEHICLES = Object.keys(PROFILES) as VehicleType[];
 
+export function vehicleOf(id: SubprofileId): VehicleType {
+  const vehicle = VEHICLES.find((v) =>
+    PROFILES[v].subprofiles.some((s) => s.id === id),
+  );
+  if (!vehicle) throw new Error(`Nieznany podprofil: ${id}`);
+  return vehicle;
+}
+
 export function findSubprofile(id: SubprofileId): Subprofile {
   for (const vehicle of VEHICLES) {
     const found = PROFILES[vehicle].subprofiles.find((s) => s.id === id);

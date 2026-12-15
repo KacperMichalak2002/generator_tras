@@ -13,6 +13,8 @@ import {
   VEHICLES,
 } from "../components/feature/routePanel/routeProfiles";
 import PageLayout from "../components/layout/PageLayout/PageLayout";
+import useDeleteRoute from "../hooks/useDeleteRoute";
+import useRenameRoute from "../hooks/useRenameRoute";
 import useSavedRoutes from "../hooks/useSavedRoutes";
 import type { VehicleType } from "../types/route";
 import type { SavedRoute } from "../types/savedRoute";
@@ -53,17 +55,52 @@ const segmented = "flex overflow-hidden rounded-lg border border-line";
 const segment =
   "flex-1 cursor-pointer bg-white px-3 py-2 not-first:border-l not-first:border-line aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary";
 
-const ACTIONS: { label: string; icon: IconDefinition }[] = [
-  { label: "Pokaż na mapie", icon: faMap },
-  { label: "Zmień nazwę", icon: faPen },
-  { label: "GPX", icon: faDownload },
-  { label: "Usuń", icon: faTrash },
-];
+const action =
+  "flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50";
+
+type ActionButtonProps = {
+  icon: IconDefinition;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+};
+
+function ActionButton({ icon, label, onClick, disabled }: ActionButtonProps) {
+  return (
+    <button
+      type="button"
+      className={action}
+      onClick={onClick}
+      disabled={disabled ?? !onClick}
+      title={onClick ? undefined : "Wkrótce"}
+    >
+      <FontAwesomeIcon icon={icon} />
+      {label}
+    </button>
+  );
+}
 
 function SavedRoutesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("newest");
   const { data, isPending, error } = useSavedRoutes();
+  const renameRoute = useRenameRoute();
+  const deleteRoute = useDeleteRoute();
+  const actionError = renameRoute.error ?? deleteRoute.error;
+  const busy = renameRoute.isPending || deleteRoute.isPending;
+
+  function handleRename(route: SavedRoute) {
+    const name = window.prompt("Nowa nazwa trasy", route.name)?.trim();
+    if (!name || name === route.name) return;
+    deleteRoute.reset();
+    renameRoute.mutate({ id: route.id, name });
+  }
+
+  function handleDelete(route: SavedRoute) {
+    if (!window.confirm(`Usunąć trasę „${route.name}”?`)) return;
+    renameRoute.reset();
+    deleteRoute.mutate(route.id);
+  }
 
   const visible = useMemo(
     () =>
@@ -111,6 +148,11 @@ function SavedRoutesPage() {
           {error.message}
         </p>
       )}
+      {actionError && (
+        <p role="alert" className="mt-5 text-sm text-red-600">
+          {actionError.message}
+        </p>
+      )}
       {data && visible.length === 0 && (
         <p className="mt-5 text-muted">
           {data.length === 0 ? "Brak zapisanych tras." : "Brak tras tego typu."}
@@ -137,18 +179,20 @@ function SavedRoutesPage() {
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              {ACTIONS.map((a) => (
-                <button
-                  key={a.label}
-                  type="button"
-                  disabled
-                  title="Wkrótce"
-                  className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <FontAwesomeIcon icon={a.icon} />
-                  {a.label}
-                </button>
-              ))}
+              <ActionButton icon={faMap} label="Pokaż na mapie" />
+              <ActionButton
+                icon={faPen}
+                label="Zmień nazwę"
+                onClick={() => handleRename(r)}
+                disabled={busy}
+              />
+              <ActionButton icon={faDownload} label="GPX" />
+              <ActionButton
+                icon={faTrash}
+                label="Usuń"
+                onClick={() => handleDelete(r)}
+                disabled={busy}
+              />
             </div>
           </li>
         ))}

@@ -1,10 +1,21 @@
+import type { LineString } from "geojson";
 import type { SubprofileId, VehicleType } from "./route";
 
-export type SavedRoute = {
-  id: string;
+export type SavedRouteSummary = {
+  id: number;
   name: string;
-  vehicle: VehicleType;
   subprofile: SubprofileId;
   distanceKm: number;
   createdAt: string;
+};
+
+export type SavedRoute = SavedRouteSummary & {
+  vehicle: VehicleType;
+};
+
+export type SavedRouteDetails = SavedRouteSummary & {
+  startLat: number;
+  startLon: number;
+  seed: number | null;
+  geometry: LineString;
 };
