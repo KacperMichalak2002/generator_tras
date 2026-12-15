@@ -64,6 +64,24 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void registerRejectsPasswordLongerThanBcryptLimitInBytes() throws Exception {
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(registerBody("Ala", uniqueEmail(), "ąęśżźćńół".repeat(5))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION"));
+    }
+
+    @Test
+    void registerAcceptsPasswordWithPolishLettersWithinLimit() throws Exception {
+        String email = uniqueEmail();
+        register("Ala", email, "zażółćgęśląjaźń");
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(email, "zażółćgęśląjaźń")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void loginWithCorrectPasswordReturnsToken() throws Exception {
         String email = uniqueEmail();
         register("Ala", email, "tajnehaslo");
