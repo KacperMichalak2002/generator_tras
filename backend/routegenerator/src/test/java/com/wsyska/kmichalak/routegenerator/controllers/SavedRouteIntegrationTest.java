@@ -14,11 +14,15 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -102,6 +106,33 @@ class SavedRouteIntegrationTest {
         mvc.perform(as(ala, post("/api/me/routes")).content(body("", "bike_road", LINE)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION"));
+    }
+
+    @Test
+    void exportsRouteAsGpxAttachment() throws Exception {
+        long id = save(ala, "Pętla wokół Kielc");
+
+        mvc.perform(as(ala, get("/api/me/routes/" + id + "/gpx")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", startsWith("application/gpx+xml")))
+                .andExpect(header().string("Content-Disposition", containsString("attachment")))
+                .andExpect(header().string("Content-Disposition", containsString(".gpx")))
+                .andExpect(content().string(containsString("<trkpt lat=\"50.87\" lon=\"20.63\"/>")));
+        mvc.perform(as(ola, get("/api/me/routes/" + id + "/gpx"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deletingAccountRemovesUserAndRoutes() throws Exception {
+        save(ala, "Pierwsza");
+        save(ala, "Druga");
+
+        mvc.perform(as(ala, delete("/api/me"))).andExpect(status().isNoContent());
+
+        mvc.perform(as(ala, get("/api/me")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_NOT_FOUND"));
+        mvc.perform(as(ala, get("/api/me/routes"))).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(as(ola, get("/api/me"))).andExpect(status().isOk());
     }
 
     @Test

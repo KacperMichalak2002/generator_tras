@@ -25,6 +25,12 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(UserServiceImpl::accountGone);
     }
 
+    @Override
+    @Transactional
+    public void delete(long userId) {
+        users.deleteById(userId);
+    }
+
     private static ApiException accountGone() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "ACCOUNT_NOT_FOUND", "Konto nie istnieje, zaloguj się ponownie");
     }

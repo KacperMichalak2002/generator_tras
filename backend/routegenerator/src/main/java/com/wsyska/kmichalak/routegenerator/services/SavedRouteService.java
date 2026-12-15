@@ -1,5 +1,6 @@
 package com.wsyska.kmichalak.routegenerator.services;
 
+import com.wsyska.kmichalak.routegenerator.dto.GpxFile;
 import com.wsyska.kmichalak.routegenerator.dto.RenameRouteRequest;
 import com.wsyska.kmichalak.routegenerator.dto.SaveRouteRequest;
 import com.wsyska.kmichalak.routegenerator.dto.SavedRouteDetails;
@@ -18,4 +19,6 @@ public interface SavedRouteService {
     SavedRouteDetails rename(long userId, long routeId, RenameRouteRequest request);
 
     void delete(long userId, long routeId);
+
+    GpxFile exportGpx(long userId, long routeId);
 }
