@@ -1,8 +1,8 @@
-import { isAxiosError } from "axios";
 import { LngLat } from "maplibre-gl";
 import { apiClient } from "../api/apiClient";
 import { DEFAULT_CENTER } from "../config/map";
 import type { RouteCollection, RouteParams } from "../types/route";
+import { toApiError } from "../utils/apiError";
 import { parseRouteCollection } from "../utils/parseRouteCollections";
 
 export type GenerateRoutesInput = {
@@ -34,14 +34,6 @@ export async function generateRoutes({
     );
     return parseRouteCollection(data);
   } catch (error) {
-    if (isAxiosError(error)) {
-      const detail = error.response?.data?.detail;
-      throw new Error(
-        typeof detail === "string"
-          ? detail
-          : "Brak odpowiedzi serwera. Czy backend jest uruchomiony?",
-      );
-    }
-    throw error;
+    throw toApiError(error);
   }
 }
