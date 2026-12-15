@@ -14,7 +14,7 @@ public record JwtProperties(String secret, @DefaultValue("7d") Duration ttl) {
     public JwtProperties {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
             throw new IllegalStateException(
-                    "app.jwt.secret musi mieć co najmniej " + MIN_SECRET_BYTES + " bajty (ustaw zmienną JWT_SECRET)");
+                    "app.jwt.secret musi mieć co najmniej " + MIN_SECRET_BYTES + " bajty (ustaw zmienną JWT_SECRET albo uruchom z profilem dev)");
         }
     }
 
