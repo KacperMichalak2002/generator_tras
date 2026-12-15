@@ -40,3 +40,11 @@ export async function getMe(): Promise<User> {
     throw toApiError(error);
   }
 }
+
+export async function deleteAccount(): Promise<void> {
+  try {
+    await apiClient.delete("/me");
+  } catch (error) {
+    throw toApiError(error);
+  }
+}

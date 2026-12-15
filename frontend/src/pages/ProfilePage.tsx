@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link, useNavigate } from "react-router";
 import Avatar from "../components/feature/userMenu/Avatar";
 import PageLayout from "../components/layout/PageLayout/PageLayout";
+import useDeleteAccount from "../hooks/useDeleteAccount";
 import useSavedRoutes from "../hooks/useSavedRoutes";
 import { useAuthStore } from "../stores/authStore";
 
@@ -15,6 +16,7 @@ function ProfilePage() {
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   const { data: routes } = useSavedRoutes();
+  const deleteAccount = useDeleteAccount();
 
   if (!user) return null;
 
@@ -27,7 +29,7 @@ function ProfilePage() {
     const ok = window.confirm(
       "Na pewno usunąć konto? Wszystkie zapisane trasy też zostaną usunięte. Tego nie da się cofnąć.",
     );
-    if (ok) handleLogout();
+    if (ok) deleteAccount.mutate(undefined, { onSuccess: handleLogout });
   }
 
   return (
@@ -67,11 +69,17 @@ function ProfilePage() {
         <button
           type="button"
           onClick={handleDeleteAccount}
-          className="mt-3 flex cursor-pointer items-center gap-2 rounded-full bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700"
+          disabled={deleteAccount.isPending}
+          className="mt-3 flex cursor-pointer items-center gap-2 rounded-full bg-red-600 px-4 py-2 font-semibold text-white hover:bg-red-700 disabled:cursor-wait disabled:opacity-60"
         >
           <FontAwesomeIcon icon={faTrash} />
-          Usuń konto
+          {deleteAccount.isPending ? "Usuwanie…" : "Usuń konto"}
         </button>
+        {deleteAccount.error && (
+          <p role="alert" className="mt-3 text-sm text-red-600">
+            {deleteAccount.error.message}
+          </p>
+        )}
       </section>
     </PageLayout>
   );

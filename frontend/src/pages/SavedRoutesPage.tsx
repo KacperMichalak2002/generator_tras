@@ -7,6 +7,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import {
   findSubprofile,
   PROFILES,
@@ -14,8 +15,10 @@ import {
 } from "../components/feature/routePanel/routeProfiles";
 import PageLayout from "../components/layout/PageLayout/PageLayout";
 import useDeleteRoute from "../hooks/useDeleteRoute";
+import useDownloadGpx from "../hooks/useDownloadGpx";
 import useRenameRoute from "../hooks/useRenameRoute";
 import useSavedRoutes from "../hooks/useSavedRoutes";
+import useShowSavedRoute from "../hooks/useShowSavedRoute";
 import type { VehicleType } from "../types/route";
 import type { SavedRoute } from "../types/savedRoute";
 
@@ -61,8 +64,8 @@ const action =
 type ActionButtonProps = {
   icon: IconDefinition;
   label: string;
-  onClick?: () => void;
-  disabled?: boolean;
+  onClick: () => void;
+  disabled: boolean;
 };
 
 function ActionButton({ icon, label, onClick, disabled }: ActionButtonProps) {
@@ -71,8 +74,7 @@ function ActionButton({ icon, label, onClick, disabled }: ActionButtonProps) {
       type="button"
       className={action}
       onClick={onClick}
-      disabled={disabled ?? !onClick}
-      title={onClick ? undefined : "Wkrótce"}
+      disabled={disabled}
     >
       <FontAwesomeIcon icon={icon} />
       {label}
@@ -84,21 +86,39 @@ function SavedRoutesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("newest");
   const { data, isPending, error } = useSavedRoutes();
+  const navigate = useNavigate();
+  const showRoute = useShowSavedRoute();
   const renameRoute = useRenameRoute();
+  const downloadGpx = useDownloadGpx();
   const deleteRoute = useDeleteRoute();
-  const actionError = renameRoute.error ?? deleteRoute.error;
-  const busy = renameRoute.isPending || deleteRoute.isPending;
+  const mutations = [showRoute, renameRoute, downloadGpx, deleteRoute];
+  const actionError = mutations.find((m) => m.error)?.error;
+  const busy = mutations.some((m) => m.isPending);
+
+  function resetErrors() {
+    mutations.forEach((m) => m.reset());
+  }
+
+  function handleShow(route: SavedRoute) {
+    resetErrors();
+    showRoute.mutate(route.id, { onSuccess: () => navigate("/") });
+  }
 
   function handleRename(route: SavedRoute) {
     const name = window.prompt("Nowa nazwa trasy", route.name)?.trim();
     if (!name || name === route.name) return;
-    deleteRoute.reset();
+    resetErrors();
     renameRoute.mutate({ id: route.id, name });
+  }
+
+  function handleGpx(route: SavedRoute) {
+    resetErrors();
+    downloadGpx.mutate(route.id);
   }
 
   function handleDelete(route: SavedRoute) {
     if (!window.confirm(`Usunąć trasę „${route.name}”?`)) return;
-    renameRoute.reset();
+    resetErrors();
     deleteRoute.mutate(route.id);
   }
 
@@ -179,14 +199,24 @@ function SavedRoutesPage() {
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
-              <ActionButton icon={faMap} label="Pokaż na mapie" />
+              <ActionButton
+                icon={faMap}
+                label="Pokaż na mapie"
+                onClick={() => handleShow(r)}
+                disabled={busy}
+              />
               <ActionButton
                 icon={faPen}
                 label="Zmień nazwę"
                 onClick={() => handleRename(r)}
                 disabled={busy}
               />
-              <ActionButton icon={faDownload} label="GPX" />
+              <ActionButton
+                icon={faDownload}
+                label="GPX"
+                onClick={() => handleGpx(r)}
+                disabled={busy}
+              />
               <ActionButton
                 icon={faTrash}
                 label="Usuń"
