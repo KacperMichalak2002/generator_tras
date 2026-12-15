@@ -19,7 +19,7 @@ function formatKm(km: number): string {
 function defaultName(origin: RouteOrigin, km: number): string {
   const vehicle = PROFILES[vehicleOf(origin.subprofile)].label;
   const subprofile = findSubprofile(origin.subprofile).label;
-  return `${vehicle} · ${subprofile} · ${Math.round(km)} km`;
+  return `${vehicle}_${subprofile}_${Math.round(km)}km`;
 }
 
 function VariantList() {

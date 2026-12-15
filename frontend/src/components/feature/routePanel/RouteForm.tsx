@@ -116,7 +116,7 @@ function RouteForm() {
           <span>km</span>
         </div>
         <small className="text-muted">
-          Zakres {sub.minKm}–{sub.maxKm} km
+          Zakres {sub.minKm}-{sub.maxKm} km
         </small>
       </div>
 

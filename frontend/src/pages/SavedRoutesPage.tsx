@@ -189,12 +189,12 @@ function SavedRoutesPage() {
               <div className="min-w-0 flex-1">
                 <h2 className="truncate font-semibold">{r.name}</h2>
                 <p className="text-sm text-muted">
-                  {PROFILES[r.vehicle].label} ·{" "}
-                  {findSubprofile(r.subprofile).label} ·{" "}
+                  {PROFILES[r.vehicle].label} |{" "}
+                  {findSubprofile(r.subprofile).label} |{" "}
                   {r.distanceKm.toLocaleString("pl-PL", {
                     maximumFractionDigits: 1,
                   })}{" "}
-                  km · {new Date(r.createdAt).toLocaleDateString("pl-PL")}
+                  km | {new Date(r.createdAt).toLocaleDateString("pl-PL")}
                 </p>
               </div>
             </div>
