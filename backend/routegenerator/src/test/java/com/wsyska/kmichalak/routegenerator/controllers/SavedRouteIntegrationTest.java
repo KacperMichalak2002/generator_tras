@@ -1,0 +1,139 @@
+package com.wsyska.kmichalak.routegenerator.controllers;
+
+import com.jayway.jsonpath.JsonPath;
+import com.wsyska.kmichalak.routegenerator.TestcontainersConfiguration;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class SavedRouteIntegrationTest {
+
+    private static final String LINE = "{\"type\":\"LineString\",\"coordinates\":[[20.63,50.87],[20.70,50.90],[20.63,50.87]]}";
+
+    @Autowired
+    private MockMvc mvc;
+
+    private String ala;
+    private String ola;
+
+    @BeforeEach
+    void registerUsers() throws Exception {
+        ala = register("Ala");
+        ola = register("Ola");
+    }
+
+    @Test
+    void savesListsReadsRenamesAndDeletesRoute() throws Exception {
+        long id = save(ala, "Pętla wokół Kielc");
+
+        mvc.perform(as(ala, get("/api/me/routes")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name").value("Pętla wokół Kielc"))
+                .andExpect(jsonPath("$[0].distanceKm").value(42.5))
+                .andExpect(jsonPath("$[0].geometry").doesNotExist());
+
+        mvc.perform(as(ala, get("/api/me/routes/" + id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.geometry.type").value("LineString"))
+                .andExpect(jsonPath("$.geometry.coordinates", hasSize(3)))
+                .andExpect(jsonPath("$.seed").value(7))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty());
+
+        mvc.perform(as(ala, patch("/api/me/routes/" + id)).content("{\"name\":\"Nowa nazwa\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Nowa nazwa"));
+
+        mvc.perform(as(ala, delete("/api/me/routes/" + id))).andExpect(status().isNoContent());
+        mvc.perform(as(ala, get("/api/me/routes/" + id))).andExpect(status().isNotFound());
+        mvc.perform(as(ala, get("/api/me/routes"))).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void otherUserCannotSeeOrChangeRoute() throws Exception {
+        long id = save(ala, "Moja trasa");
+
+        mvc.perform(as(ola, get("/api/me/routes"))).andExpect(jsonPath("$", hasSize(0)));
+        mvc.perform(as(ola, get("/api/me/routes/" + id)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ROUTE_NOT_FOUND"));
+        mvc.perform(as(ola, patch("/api/me/routes/" + id)).content("{\"name\":\"Cudza\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(as(ola, delete("/api/me/routes/" + id))).andExpect(status().isNotFound());
+        mvc.perform(as(ala, get("/api/me/routes/" + id))).andExpect(jsonPath("$.name").value("Moja trasa"));
+    }
+
+    @Test
+    void rejectsInvalidGeometryAndUnknownProfile() throws Exception {
+        mvc.perform(as(ala, post("/api/me/routes"))
+                        .content(body("Punkt", "bike_road", "{\"type\":\"Point\",\"coordinates\":[20.6,50.8]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_GEOMETRY"));
+        mvc.perform(as(ala, post("/api/me/routes"))
+                        .content(body("Jeden punkt", "bike_road", "{\"type\":\"LineString\",\"coordinates\":[[20.6,50.8]]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_GEOMETRY"));
+        mvc.perform(as(ala, post("/api/me/routes"))
+                        .content(body("Poza mapą", "bike_road", "{\"type\":\"LineString\",\"coordinates\":[[200,50],[20,50]]}")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_GEOMETRY"));
+        mvc.perform(as(ala, post("/api/me/routes")).content(body("Rakieta", "rocket", LINE)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("UNKNOWN_PROFILE"));
+        mvc.perform(as(ala, post("/api/me/routes")).content(body("", "bike_road", LINE)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION"));
+    }
+
+    @Test
+    void requiresAuthentication() throws Exception {
+        mvc.perform(get("/api/me/routes")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/me/routes").contentType(MediaType.APPLICATION_JSON).content(body("x", "bike_road", LINE)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private long save(String token, String name) throws Exception {
+        String response = mvc.perform(as(token, post("/api/me/routes")).content(body(name, "bike_road", LINE)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(response, "$.id")).longValue();
+    }
+
+    private String register(String name) throws Exception {
+        String email = name.toLowerCase() + "-" + UUID.randomUUID() + "@example.com";
+        String response = mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"%s\",\"email\":\"%s\",\"password\":\"tajnehaslo\"}".formatted(name, email)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.token");
+    }
+
+    private static MockHttpServletRequestBuilder as(String token, MockHttpServletRequestBuilder request) {
+        return request.header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON);
+    }
+
+    private static String body(String name, String subprofile, String geometry) {
+        return """
+                {"name":"%s","subprofile":"%s","distanceKm":42.5,"startLat":50.87,"startLon":20.63,"seed":7,"geometry":%s}"""
+                .formatted(name, subprofile, geometry);
+    }
+}

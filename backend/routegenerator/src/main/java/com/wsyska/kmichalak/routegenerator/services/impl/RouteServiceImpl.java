@@ -116,6 +116,11 @@ public class RouteServiceImpl implements RouteService {
         return GeoJson.featureCollection(features);
     }
 
+    @Override
+    public boolean isKnownSubprofile(String subprofile) {
+        return DISTANCE_LIMITS_KM.containsKey(subprofile);
+    }
+
     private static boolean hasUsableEdge(Graph graph, EdgeCost cost, int node) {
         for (int e = graph.firstEdge(node); e < graph.endEdge(node); e++) {
             if (!EdgeCost.isForbidden(cost.cost(graph, e))) {
