@@ -1,5 +1,6 @@
 import axios, { isAxiosError } from "axios";
 import { useAuthStore } from "../stores/authStore";
+import { isTokenExpired } from "../utils/jwt";
 
 export const apiClient = axios.create({
   baseURL: "/api",
@@ -8,8 +9,10 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = useAuthStore.getState().token;
-  if (token) {
+  const { token, logout } = useAuthStore.getState();
+  if (token && isTokenExpired(token)) {
+    logout();
+  } else if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
