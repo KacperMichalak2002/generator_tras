@@ -1,27 +1,39 @@
 import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { queryClient } from "../api/queryClient";
 import type { User } from "../types/user";
+import { isTokenExpired } from "../utils/jwt";
 
 type AuthState = {
+  token: string | null;
   user: User | null;
 
-  login: (email: string) => void;
-  register: (name: string, email: string) => void;
+  setSession: (token: string, user: User) => void;
+  setUser: (user: User) => void;
   logout: () => void;
 };
 
-function nameFromEmail(email: string): string {
-  const local = email.split("@")[0] || "Użytkownik";
-  return local.charAt(0).toUpperCase() + local.slice(1);
-}
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      token: null,
+      user: null,
 
-export const useAuthStore = create<AuthState>()((set) => ({
-  user: null,
-
-  login: (email) =>
-    set({ user: { id: "demo", name: nameFromEmail(email), email } }),
-  register: (name, email) =>
-    set({
-      user: { id: "demo", name: name.trim() || nameFromEmail(email), email },
+      setSession: (token, user) => set({ token, user }),
+      setUser: (user) => set({ user }),
+      logout: () => {
+        set({ token: null, user: null });
+        queryClient.clear();
+      },
     }),
-  logout: () => set({ user: null }),
-}));
+    {
+      name: "auth",
+      partialize: ({ token, user }) => ({ token, user }),
+    },
+  ),
+);
+
+const storedToken = useAuthStore.getState().token;
+if (storedToken && isTokenExpired(storedToken)) {
+  useAuthStore.getState().logout();
+}

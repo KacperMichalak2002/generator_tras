@@ -1,4 +1,6 @@
-import axios from "axios";
+import axios, { isAxiosError } from "axios";
+import { useAuthStore } from "../stores/authStore";
+
 export const apiClient = axios.create({
   baseURL: "/api",
   timeout: 10_000,
@@ -6,10 +8,18 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = useAuthStore.getState().token;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
 
   return config;
+});
+
+apiClient.interceptors.response.use(undefined, (error) => {
+  const sentToken = isAxiosError(error) && error.config?.headers?.Authorization;
+  if (sentToken && error.response?.status === 401) {
+    useAuthStore.getState().logout();
+  }
+  return Promise.reject(error);
 });

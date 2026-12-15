@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import useHealthLog from "../hooks/useHealthLog";
+import useSessionCheck from "../hooks/useSessionCheck";
 import MapPage from "../pages/MapPage";
 import RequireAuth from "./RequireAuth";
 import ProfilePage from "../pages/ProfilePage";
@@ -8,6 +9,7 @@ import AuthPage from "../pages/AuthPage";
 
 function App() {
   useHealthLog();
+  useSessionCheck();
   return (
     <BrowserRouter useTransitions={false}>
       <Routes>
