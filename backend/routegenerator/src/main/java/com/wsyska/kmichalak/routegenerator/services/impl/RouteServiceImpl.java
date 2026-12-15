@@ -63,7 +63,7 @@ public class RouteServiceImpl implements RouteService {
         double km = request.distanceKm();
         if (range != null && (km < range.minKm() || km > range.maxKm())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "DISTANCE_OUT_OF_RANGE",
-                    String.format(Locale.ROOT, "Dystans dla tego profilu musi mieścić się w zakresie %.0f–%.0f km",
+                    String.format(Locale.ROOT, "Dystans dla tego profilu musi mieścić się w zakresie %.0f-%.0f km",
                             range.minKm(), range.maxKm()));
         }
 

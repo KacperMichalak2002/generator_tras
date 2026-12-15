@@ -120,7 +120,7 @@ public class SavedRouteServiceImpl implements SavedRouteService {
         }
         if (!valid) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_GEOMETRY",
-                    "Geometria trasy musi być linią GeoJSON (LineString) z 2–" + MAX_POINTS + " punktami");
+                    "Geometria trasy musi być linią GeoJSON (LineString) z 2-" + MAX_POINTS + " punktami");
         }
     }
 
