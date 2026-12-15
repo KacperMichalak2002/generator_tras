@@ -1,6 +1,10 @@
 spring:
   application:
     name: routegenerator
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
 
 routing:
   pbf: data/poland.osm.pbf
