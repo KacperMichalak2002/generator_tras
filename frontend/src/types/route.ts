@@ -37,4 +37,6 @@ export type RouteProperties = {
   "line-opacity"?: number;
 };
 
-export type RouteCollection = FeatureCollection<LineString, RouteProperties>;
+export type RouteCollection = FeatureCollection<LineString, RouteProperties> & {
+  warnings?: string[];
+};

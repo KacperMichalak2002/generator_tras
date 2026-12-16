@@ -24,5 +24,9 @@ export function parseRouteCollection(json: unknown): RouteCollection {
     throw new Error("W pliku nie ma żadnej trasy (LineString)");
   }
 
-  return { type: "FeatureCollection", features } as RouteCollection;
+  const warnings = Array.isArray(json.warnings)
+    ? json.warnings.filter((w): w is string => typeof w === "string")
+    : [];
+
+  return { type: "FeatureCollection", features, warnings } as RouteCollection;
 }

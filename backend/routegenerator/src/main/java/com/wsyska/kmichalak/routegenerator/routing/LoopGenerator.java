@@ -43,7 +43,7 @@ public final class LoopGenerator {
         }
     }
 
-    private static final double BOUNDS_FACTOR = 0.75;
+    static final double BOUNDS_FACTOR = 0.75;
 
     private final Graph graph;
     private final SpatialIndex index;

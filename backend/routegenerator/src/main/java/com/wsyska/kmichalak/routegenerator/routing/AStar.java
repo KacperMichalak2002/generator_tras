@@ -8,26 +8,31 @@ import java.util.Optional;
 public final class AStar implements Router {
 
     private static final double SAFETY = 0.999;
+    private static final double MIN_STRAIGHT_M = 10;
 
     private final Graph graph;
     private final double lengthPerStraightMeter;
 
     public AStar(Graph graph) {
         this.graph = graph;
-        this.lengthPerStraightMeter = minLengthPerStraightMeter(graph) * SAFETY;
+        this.lengthPerStraightMeter = lengthPerStraightMeter(graph);
     }
 
-    static double minLengthPerStraightMeter(Graph graph) {
+    public static double lengthPerStraightMeter(Graph graph) {
         double min = 1;
         for (int e = 0; e < graph.edgeCount(); e++) {
             int u = graph.edgeSource(e);
             int v = graph.edgeTarget(e);
             double straight = GeoUtils.haversineMeters(graph.lat(u), graph.lon(u), graph.lat(v), graph.lon(v));
-            if (straight > 0) {
+            if (straight >= MIN_STRAIGHT_M) {
                 min = Math.min(min, graph.edgeLength(e) / straight);
             }
         }
-        return Math.max(0, min);
+        return Math.max(0, min) * SAFETY;
+    }
+
+    public double heuristicWeight(EdgeCost cost) {
+        return cost.minCostPerMeter() * lengthPerStraightMeter;
     }
 
     @Override
@@ -37,7 +42,7 @@ public final class AStar implements Router {
         if (source != target && bounds != null && !bounds.contains(graph.lat(target), graph.lon(target))) {
             return Optional.empty();
         }
-        double weight = cost.minCostPerMeter() * lengthPerStraightMeter;
+        double weight = heuristicWeight(cost);
         double targetLat = graph.lat(target);
         double targetLon = graph.lon(target);
 

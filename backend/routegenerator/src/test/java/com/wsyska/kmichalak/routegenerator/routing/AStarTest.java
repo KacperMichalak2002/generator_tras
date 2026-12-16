@@ -51,6 +51,35 @@ class AStarTest {
     }
 
     @Test
+    void shortEdgesDistortedByCoordinateRoundingDoNotDisableTheHeuristic() {
+        CsrGraph g = graphWithRoundingNoise(new SplittableRandom(11), 300);
+
+        assertTrue(AStar.lengthPerStraightMeter(g) > 0.95, "współczynnik " + AStar.lengthPerStraightMeter(g));
+        assertTrue(new AStar(g).heuristicWeight(EdgeCost.DISTANCE) > 0.95);
+    }
+
+    @Test
+    void staysPracticallyOptimalWithRoundingNoise() {
+        SplittableRandom random = new SplittableRandom(12);
+        for (int round = 0; round < 10; round++) {
+            CsrGraph g = graphWithRoundingNoise(random, 150 + random.nextInt(200));
+            Dijkstra dijkstra = new Dijkstra(g);
+            AStar astar = new AStar(g);
+            for (int q = 0; q < 30; q++) {
+                int s = random.nextInt(g.nodeCount());
+                int t = random.nextInt(g.nodeCount());
+                Optional<PathResult> expected = dijkstra.route(s, t, EdgeCost.DISTANCE);
+                Optional<PathResult> actual = astar.route(s, t, EdgeCost.DISTANCE);
+                assertEquals(expected.isPresent(), actual.isPresent());
+                if (expected.isPresent()) {
+                    double extra = actual.get().cost() - expected.get().cost();
+                    assertTrue(extra >= -1e-6 && extra <= 5, "runda " + round + ": dłużej o " + extra + " m");
+                }
+            }
+        }
+    }
+
+    @Test
     void respectsSearchBounds() {
         CsrGraph g = randomGraph(new SplittableRandom(3), 400, false);
         AStar astar = new AStar(g);
@@ -116,6 +145,36 @@ class AStarTest {
             assertEquals(nodes[i], g.edgeSource(p.edges()[i]));
             assertEquals(nodes[i + 1], g.edgeTarget(p.edges()[i]));
         }
+    }
+
+    private static CsrGraph graphWithRoundingNoise(SplittableRandom random, int n) {
+        GraphBuilder b = new GraphBuilder();
+        double[] lat = new double[2 * n];
+        double[] lon = new double[2 * n];
+        for (int i = 0; i < n; i++) {
+            lat[i] = 50.80 + random.nextDouble(0.1);
+            lon[i] = 20.55 + random.nextDouble(0.15);
+            lat[n + i] = lat[i] + random.nextDouble(-4e-6, 4e-6);
+            lon[n + i] = lon[i] + random.nextDouble(-6e-6, 6e-6);
+        }
+        for (int i = 0; i < 2 * n; i++) {
+            b.addNode(lat[i], lon[i]);
+        }
+        int attr = b.attributes(Map.of("highway", "residential"));
+        for (int i = 0; i < n; i++) {
+            double tiny = GeoUtils.haversineMeters(lat[i], lon[i], lat[n + i], lon[n + i]);
+            b.addWaySegment(i, n + i, tiny * 0.2, attr, -1, new float[0], new float[0], 0);
+        }
+        for (int i = 0; i < n * 3; i++) {
+            int u = random.nextInt(2 * n);
+            int v = random.nextInt(2 * n);
+            if (u % n == v % n) {
+                continue;
+            }
+            double straight = GeoUtils.haversineMeters(lat[u], lon[u], lat[v], lon[v]);
+            b.addWaySegment(u, v, straight * (1 + random.nextDouble(0.5)), attr, -1, new float[0], new float[0], 0);
+        }
+        return b.build();
     }
 
     private static CsrGraph randomGraph(SplittableRandom random, int n, boolean shortcuts) {

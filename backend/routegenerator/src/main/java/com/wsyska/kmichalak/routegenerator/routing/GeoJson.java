@@ -5,6 +5,7 @@ import com.wsyska.kmichalak.routegenerator.graph.Graph;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public final class GeoJson {
 
@@ -31,7 +32,6 @@ public final class GeoJson {
         int[] edges = path.edges();
         for (int k = 0; k < edges.length; k++) {
             int e = edges[k];
-            // Pierwszy punkt kolejnej krawędzi to ostatni punkt poprzedniej, więc go pomijamy.
             for (int i = k == 0 ? 0 : 1; i < graph.edgePointCount(e); i++) {
                 if (k > 0 || i > 0) {
                     sb.append(',');
@@ -43,7 +43,17 @@ public final class GeoJson {
     }
 
     public static String featureCollection(List<String> features) {
-        return "{\"type\":\"FeatureCollection\",\"features\":[" + String.join(",", features) + "]}";
+        return featureCollection(features, List.of());
+    }
+
+    public static String featureCollection(List<String> features, List<String> warnings) {
+        String warningList = warnings.isEmpty()
+                ? ""
+                : "\"warnings\":[" + warnings.stream()
+                        .map(w -> "\"" + escape(w) + "\"")
+                        .collect(Collectors.joining(",")) + "],";
+        return "{\"type\":\"FeatureCollection\"," + warningList
+                + "\"features\":[" + String.join(",", features) + "]}";
     }
 
     private static String escape(String s) {

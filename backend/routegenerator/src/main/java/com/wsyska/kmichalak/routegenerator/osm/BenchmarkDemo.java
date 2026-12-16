@@ -6,8 +6,10 @@ import com.wsyska.kmichalak.routegenerator.graph.SpatialIndex;
 import com.wsyska.kmichalak.routegenerator.profile.Profile;
 import com.wsyska.kmichalak.routegenerator.profile.ProfileCost;
 import com.wsyska.kmichalak.routegenerator.profile.ProfileReader;
+import com.wsyska.kmichalak.routegenerator.routing.AStar;
 import com.wsyska.kmichalak.routegenerator.routing.CurvatureIndex;
 import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
+import com.wsyska.kmichalak.routegenerator.routing.LoopDiagnostics;
 import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
 import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
 import com.wsyska.kmichalak.routegenerator.routing.PreferenceCost;
@@ -33,7 +35,8 @@ public final class BenchmarkDemo {
     private record Scenario(String requirement, String profileId, double km, long limitMs) {
     }
 
-    private record Run(String scenario, int start, long millis, int variants, double[] deviations) {
+    private record Run(String scenario, int start, long millis, int variants, double[] deviations,
+                       String failure) {
     }
 
     private static final List<Scenario> SCENARIOS = List.of(
@@ -68,8 +71,9 @@ public final class BenchmarkDemo {
 
     static void run(CsrGraph graph, int starts, Path csv) throws Exception {
         BenchmarkDemo benchmark = new BenchmarkDemo(graph);
-        System.out.printf("Procesory: %d, pamięć JVM: %d MB%n",
-                Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory() / 1_000_000);
+        System.out.printf(Locale.ROOT, "Procesory: %d, pamięć JVM: %d MB, A*: długość drogi na metr w linii prostej %.3f%n",
+                Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory() / 1_000_000,
+                AStar.lengthPerStraightMeter(graph));
 
         List<Run> runs = new ArrayList<>();
         for (Scenario scenario : SCENARIOS) {
@@ -95,7 +99,9 @@ public final class BenchmarkDemo {
         for (int i = WARMUP; i < points.length; i++) {
             long t = System.nanoTime();
             List<LoopPlanner.Variant> variants = plan(points[i], scenario, cost, profile, i);
-            runs.add(run(scenario.requirement(), points[i], (System.nanoTime() - t) / 1_000_000, variants));
+            long millis = (System.nanoTime() - t) / 1_000_000;
+            runs.add(run(scenario.requirement(), points[i], millis, variants, failure(points[i], scenario, cost,
+                    variants)));
         }
         printTimes(scenario.requirement() + " " + scenario.km() + " km", runs, scenario.limitMs());
         return runs;
@@ -118,8 +124,9 @@ public final class BenchmarkDemo {
                     futures.add(pool.submit(() -> {
                         go.await();
                         List<LoopPlanner.Variant> variants = plan(point, scenario, cost, profile, seed);
-                        return run("NFR-06 " + CONCURRENT + " naraz", point,
-                                (System.nanoTime() - startedAt[0]) / 1_000_000, variants);
+                        long millis = (System.nanoTime() - startedAt[0]) / 1_000_000;
+                        return run("NFR-06 " + CONCURRENT + " naraz", point, millis, variants,
+                                failure(point, scenario, cost, variants));
                     }));
                 }
                 startedAt[0] = System.nanoTime();
@@ -163,9 +170,18 @@ public final class BenchmarkDemo {
         return false;
     }
 
-    private static Run run(String scenario, int start, long millis, List<LoopPlanner.Variant> variants) {
+    private String failure(int start, Scenario scenario, EdgeCost cost, List<LoopPlanner.Variant> variants) {
+        if (!variants.isEmpty()) {
+            return "";
+        }
+        LoopDiagnostics.Diagnosis diagnosis = new LoopDiagnostics(graph).diagnose(start, scenario.km() * 1000, cost);
+        return String.format(Locale.ROOT, "%s (%.1f km dróg)", diagnosis.reason(), diagnosis.reachableKm());
+    }
+
+    private static Run run(String scenario, int start, long millis, List<LoopPlanner.Variant> variants,
+                           String failure) {
         double[] deviations = variants.stream().mapToDouble(v -> v.loop().deviation()).toArray();
-        return new Run(scenario, start, millis, variants.size(), deviations);
+        return new Run(scenario, start, millis, variants.size(), deviations, failure);
     }
 
     private static void printTimes(String title, List<Run> runs, long limitMs) {
@@ -177,6 +193,9 @@ public final class BenchmarkDemo {
                 "%s: %d zapytań, mediana %d ms, p95 %d ms, max %d ms, w limicie %d ms: %.0f%%, bez trasy: %d, mniej niż 3 warianty: %d%n",
                 title, times.length, percentile(times, 0.5), percentile(times, 0.95), times[times.length - 1],
                 limitMs, 100.0 * withinLimit / times.length, failed, fewer);
+        runs.stream()
+                .filter(r -> !r.failure().isEmpty())
+                .forEach(r -> System.out.printf("  bez trasy z węzła %d: %s%n", r.start(), r.failure()));
     }
 
     private static void printDeviation(List<Run> runs) {
@@ -200,11 +219,12 @@ public final class BenchmarkDemo {
 
     private static void writeCsv(Path file, List<Run> runs) throws IOException {
         try (PrintWriter out = new PrintWriter(Files.newBufferedWriter(file, StandardCharsets.UTF_8))) {
-            out.println("scenariusz;wezel_startu;czas_ms;warianty;odchylki_proc");
+            out.println("scenariusz;wezel_startu;czas_ms;warianty;odchylki_proc;przyczyna");
             for (Run r : runs) {
-                out.printf(Locale.ROOT, "%s;%d;%d;%d;%s%n", r.scenario(), r.start(), r.millis(), r.variants(),
+                out.printf(Locale.ROOT, "%s;%d;%d;%d;%s;%s%n", r.scenario(), r.start(), r.millis(), r.variants(),
                         String.join(" ", Arrays.stream(r.deviations())
-                                .mapToObj(d -> String.format(Locale.ROOT, "%.1f", d * 100)).toList()));
+                                .mapToObj(d -> String.format(Locale.ROOT, "%.1f", d * 100)).toList()),
+                        r.failure());
             }
         }
     }

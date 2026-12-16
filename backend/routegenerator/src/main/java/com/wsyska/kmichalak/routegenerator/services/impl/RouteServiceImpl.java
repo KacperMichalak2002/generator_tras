@@ -9,6 +9,7 @@ import com.wsyska.kmichalak.routegenerator.profile.Profile;
 import com.wsyska.kmichalak.routegenerator.profile.ProfileRegistry;
 import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
 import com.wsyska.kmichalak.routegenerator.routing.GeoJson;
+import com.wsyska.kmichalak.routegenerator.routing.LoopDiagnostics;
 import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
 import com.wsyska.kmichalak.routegenerator.routing.PreferenceCost;
 import com.wsyska.kmichalak.routegenerator.routing.RouteMetrics;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 @Service
 public class RouteServiceImpl implements RouteService {
@@ -34,6 +36,7 @@ public class RouteServiceImpl implements RouteService {
     private static final String[] COLORS = {"#e41a1c", "#377eb8", "#4daf4a", "#984ea3", "#ff7f00"};
 
     private static final int DEFAULT_CURVINESS = 50;
+    private static final double LENGTH_TOLERANCE = 0.10;
 
     private final RoutingEngine engine;
     private final RoutingProperties properties;
@@ -109,13 +112,67 @@ public class RouteServiceImpl implements RouteService {
         log.info("Pętla {} km, profil {}, krętość {}, ziarno {}: {} wariantów z {} kandydatów w {} ms",
                 km, profile.id(), curviness, seed, features.size(), ready.planner().options().candidates(), ms);
 
-        if (features.isEmpty()) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_LOOP",
-                    String.format(Locale.ROOT,
-                            "Nie udało się wygenerować pętli %.0f km z tego punktu. Spróbuj innego startu albo krótszego dystansu",
-                            km));
+        if (variants.isEmpty()) {
+            throw noLoop(new LoopDiagnostics(graph).diagnose(start, km * 1000, cost), profile);
         }
-        return GeoJson.featureCollection(features);
+        return GeoJson.featureCollection(features, warnings(variants, km));
+    }
+
+    private ApiException noLoop(LoopDiagnostics.Diagnosis diagnosis, Profile profile) {
+        log.info("Brak pętli: {}", diagnosis);
+        return switch (diagnosis.reason()) {
+            case START_ISOLATED -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "START_ISOLATED",
+                    String.format(Locale.ROOT,
+                            "Z punktu startu da się dojechać tylko po ok. %.1f km dróg dostępnych dla wybranego "
+                                    + "podprofilu, np. z terenu zamkniętego albo prywatnego. Przesuń start bliżej "
+                                    + "ogólnodostępnej drogi.",
+                            diagnosis.reachableKm()));
+            case NETWORK_TOO_SMALL -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NETWORK_TOO_SMALL",
+                    String.format(Locale.ROOT,
+                            "W okolicy startu jest tylko ok. %.0f km dróg dostępnych dla wybranego podprofilu, "
+                                    + "za mało na pętlę %.0f km. %s",
+                            diagnosis.reachableKm(), diagnosis.distanceKm(), shorterOrElsewhere(diagnosis, profile)));
+            case AREA_TOO_SMALL -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "AREA_TOO_SMALL",
+                    String.format(Locale.ROOT,
+                            "Drogi dostępne z tego startu sięgają najwyżej ok. %.0f km od niego (np. przy granicy, "
+                                    + "nad morzem albo na wyspie), a pętla %.0f km potrzebuje więcej miejsca. %s",
+                            diagnosis.reachKm(), diagnosis.distanceKm(), shorterOrElsewhere(diagnosis, profile)));
+            case UNKNOWN -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_LOOP",
+                    String.format(Locale.ROOT,
+                            "Nie udało się ułożyć pętli %.0f km z tego punktu, choć dróg w okolicy nie brakuje. "
+                                    + "Spróbuj innego startu, dystansu albo podprofilu.",
+                            diagnosis.distanceKm()));
+        };
+    }
+
+    private static String shorterOrElsewhere(LoopDiagnostics.Diagnosis diagnosis, Profile profile) {
+        if (diagnosis.suggestedMaxKm() < profile.minKm()) {
+            return "Wybierz inny start.";
+        }
+        return String.format(Locale.ROOT, "Wybierz krótszy dystans, do ok. %.0f km, albo inny start.",
+                diagnosis.suggestedMaxKm());
+    }
+
+    private List<String> warnings(List<LoopPlanner.Variant> variants, double km) {
+        List<String> warnings = new ArrayList<>();
+        int expected = properties.variants();
+        if (variants.size() < expected) {
+            warnings.add(String.format(Locale.ROOT,
+                    "Znaleziono tylko %d z %d wariantów, bo w okolicy jest mało różnych dróg.",
+                    variants.size(), expected));
+        }
+        boolean noneFits = variants.stream()
+                .allMatch(v -> Math.abs(v.loop().deviation()) > LENGTH_TOLERANCE);
+        if (noneFits) {
+            String lengths = variants.stream()
+                    .map(v -> String.format(Locale.ROOT, "%.0f", v.metrics().lengthM() / 1000))
+                    .collect(Collectors.joining(", "));
+            warnings.add(String.format(Locale.ROOT,
+                    "Nie udało się dopasować długości: warianty mają %s km zamiast %.0f km. "
+                            + "W okolicy brakuje odpowiednich dróg, spróbuj innego dystansu albo startu.",
+                    lengths, km));
+        }
+        return warnings;
     }
 
     @Override

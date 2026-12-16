@@ -127,6 +127,15 @@ function VariantList() {
           </button>
         )}
       </div>
+      {routes.warnings?.map((warning) => (
+        <p
+          key={warning}
+          role="status"
+          className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
+          {warning}
+        </p>
+      ))}
       <ul className="flex flex-col gap-1.5">
         {routes.features.map((feature, index) => {
           const { lengthKm, deviationPct, stroke, variant } =
