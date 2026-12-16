@@ -17,6 +17,29 @@ Podprofile (rower: szosa, gravel, MTB; motocykl: szosa, teren) są opisane w pli
 
 Nowy podprofil nie wymaga zmian w kodzie: wystarczy plik `*.yaml` w katalogu wskazanym zmienną `ROUTING_PROFILES_DIR`. Plik o tym samym `id` co wbudowany zastępuje go. Po restarcie backendu nowy podprofil pojawia się w formularzu.
 
+## Docker
+
+Cała aplikacja (backend z wbudowanym frontendem i baza PostgreSQL) startuje jednym poleceniem z katalogu głównego repozytorium:
+
+```powershell
+docker compose up --build
+```
+
+Potem otwórz `http://localhost:8080`.
+
+Plik mapy musi leżeć w `backend/routegenerator/data/`, ten katalog jest podpinany do kontenera. Domyślnie używany jest `poland-latest.osm.pbf`. Jeśli obok leży już plik `.graph` zbudowany wcześniej z IntelliJ, kontener wczyta go w kilka sekund i wystarczy mu ok. 3 GB pamięci. Pierwszy import całej Polski w kontenerze potrzebuje ok. 20 GB, więc wygodniej zbudować graf raz w IntelliJ albo użyć mniejszej mapy.
+
+Ustawienia można nadpisać w pliku `.env` obok `compose.yaml`:
+
+| Zmienna | Domyślnie | Znaczenie |
+| --- | --- | --- |
+| `MAP_FILE` | `poland-latest.osm.pbf` | nazwa pliku mapy w `backend/routegenerator/data/` |
+| `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` | opcje JVM, np. `-Xmx3g` |
+| `JWT_SECRET` | sekret tylko do użytku lokalnego | sekret podpisu tokenów, co najmniej 32 znaki |
+| `APP_PORT` | `8080` | port aplikacji na komputerze |
+
+Zatrzymanie: `docker compose down`. Dodanie `-v` usuwa też bazę z kontami i zapisanymi trasami.
+
 ## IntelliJ IDEA
 
 1. Otwórz katalog `backend/routegenerator` jako projekt Maven i ustaw SDK na JDK 21 (File > Project Structure > SDK).

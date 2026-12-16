@@ -110,10 +110,10 @@ public final class ProfileReader {
             throw error("highways nie może być puste");
         }
         Map<String, Profile.HighwayRule> result = new LinkedHashMap<>();
-        highways.forEach((highway, value) -> {
+        highways.forEach((highway, setting) -> {
             String field = "highways." + highway;
-            if (value instanceof Map<?, ?>) {
-                Map<String, Object> rule = map(value, field);
+            if (setting instanceof Map<?, ?>) {
+                Map<String, Object> rule = map(setting, field);
                 Object onlyIfAllowed = rule.get("onlyIfAllowed");
                 if (onlyIfAllowed != null && !(onlyIfAllowed instanceof Boolean)) {
                     throw error(field + ".onlyIfAllowed musi być true albo false");
@@ -121,7 +121,7 @@ public final class ProfileReader {
                 result.put(highway, new Profile.HighwayRule(positive(rule, "factor", field),
                         Boolean.TRUE.equals(onlyIfAllowed)));
             } else {
-                result.put(highway, new Profile.HighwayRule(positive(value, field), false));
+                result.put(highway, new Profile.HighwayRule(positive(setting, field), false));
             }
         });
         return Map.copyOf(result);
@@ -132,9 +132,9 @@ public final class ProfileReader {
             return Map.of();
         }
         Map<String, Double> result = new LinkedHashMap<>();
-        map(node, "surfaces").forEach((surface, value) -> {
+        map(node, "surfaces").forEach((surface, weight) -> {
             if (!DEFAULT_SURFACE.equals(surface)) {
-                result.put(surface, positive(value, "surfaces." + surface));
+                result.put(surface, positive(weight, "surfaces." + surface));
             }
         });
         return Map.copyOf(result);
@@ -164,7 +164,8 @@ public final class ProfileReader {
                 throw error(field + ".when nie może być puste");
             }
             Map<String, Set<String>> conditions = new LinkedHashMap<>();
-            when.forEach((key, value) -> conditions.put(key, Set.copyOf(values(value, field + ".when." + key))));
+            when.forEach((key, accepted) ->
+                    conditions.put(key, Set.copyOf(values(accepted, field + ".when." + key))));
 
             Object forbid = rule.get("forbid");
             Object factor = rule.get("factor");
