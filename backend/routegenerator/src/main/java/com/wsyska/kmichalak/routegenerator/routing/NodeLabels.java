@@ -2,9 +2,6 @@ package com.wsyska.kmichalak.routegenerator.routing;
 
 import java.util.Arrays;
 
-// Odległość i krawędź poprzednika tylko dla węzłów, które wyszukiwanie odwiedziło.
-// Tablica mieszająca (adresowanie otwarte): pamięć rośnie z liczbą odwiedzonych węzłów,
-// a nie z rozmiarem grafu, więc zapytanie w Kielcach nie płaci za resztę Polski.
 final class NodeLabels {
 
     private static final int EMPTY = -1;
@@ -12,6 +9,7 @@ final class NodeLabels {
     private int[] nodes;
     private double[] dist;
     private int[] prevEdge;
+    private boolean[] closed;
     private int mask;
     private int size;
 
@@ -19,7 +17,6 @@ final class NodeLabels {
         allocate(Integer.highestOneBit(Math.max(16, expectedSize * 2 - 1)) << 1);
     }
 
-    // Pozycja węzła albo -1, gdy nie był jeszcze odwiedzony.
     int find(int node) {
         for (int i = hash(node); ; i = (i + 1) & mask) {
             int n = nodes[i];
@@ -32,8 +29,6 @@ final class NodeLabels {
         }
     }
 
-    // Pozycja węzła; nowy węzeł dostaje odległość +∞. Uwaga: dodanie może przebudować tablicę,
-    // więc pozycje zwrócone wcześniej przestają być ważne.
     int findOrAdd(int node) {
         if (size * 4 >= nodes.length * 3) {
             rehash();
@@ -47,6 +42,7 @@ final class NodeLabels {
                 nodes[i] = node;
                 dist[i] = Double.POSITIVE_INFINITY;
                 prevEdge[i] = -1;
+                closed[i] = false;
                 size++;
                 return i;
             }
@@ -66,6 +62,14 @@ final class NodeLabels {
         prevEdge[slot] = edge;
     }
 
+    boolean isClosed(int slot) {
+        return closed[slot];
+    }
+
+    void close(int slot) {
+        closed[slot] = true;
+    }
+
     int size() {
         return size;
     }
@@ -78,6 +82,7 @@ final class NodeLabels {
         int[] oldNodes = nodes;
         double[] oldDist = dist;
         int[] oldPrev = prevEdge;
+        boolean[] oldClosed = closed;
         allocate(oldNodes.length * 2);
         for (int i = 0; i < oldNodes.length; i++) {
             int node = oldNodes[i];
@@ -89,6 +94,7 @@ final class NodeLabels {
                 nodes[j] = node;
                 dist[j] = oldDist[i];
                 prevEdge[j] = oldPrev[i];
+                closed[j] = oldClosed[i];
             }
         }
     }
@@ -97,6 +103,7 @@ final class NodeLabels {
         nodes = new int[capacity];
         dist = new double[capacity];
         prevEdge = new int[capacity];
+        closed = new boolean[capacity];
         Arrays.fill(nodes, EMPTY);
         mask = capacity - 1;
     }

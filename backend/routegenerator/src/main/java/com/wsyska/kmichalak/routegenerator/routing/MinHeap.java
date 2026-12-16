@@ -2,8 +2,6 @@ package com.wsyska.kmichalak.routegenerator.routing;
 
 import java.util.Arrays;
 
-// Kopiec binarny (najmniejszy klucz na górze) na dwóch tablicach, bez obiektu na każdy wpis.
-// Ten sam węzeł może być w kopcu kilka razy; nieaktualne wpisy pomija Dijkstra.
 final class MinHeap {
 
     private double[] keys;

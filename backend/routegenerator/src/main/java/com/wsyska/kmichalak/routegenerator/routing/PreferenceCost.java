@@ -2,6 +2,7 @@ package com.wsyska.kmichalak.routegenerator.routing;
 
 import com.wsyska.kmichalak.routegenerator.graph.Graph;
 
+import java.util.Arrays;
 import java.util.Set;
 
 public final class PreferenceCost {
@@ -50,13 +51,15 @@ public final class PreferenceCost {
             }
             classFactor[a] = f;
         }
-        return (g, e) -> {
+        double minClassFactor = Arrays.stream(classFactor).min().orElse(1);
+        double min = base.minCostPerMeter() * Math.min(1, minClassFactor) * (1 - CURVINESS_STRENGTH * Math.abs(w));
+        return EdgeCost.withMinCostPerMeter((g, e) -> {
             double c = base.cost(g, e);
             if (EdgeCost.isForbidden(c)) {
                 return c;
             }
             return c * classFactor[g.edgeAttributes(e)] * curvinessFactor(w, curvature.degreesPerKm(g.edgeSegment(e)));
-        };
+        }, min);
     }
 
     static double curvinessFactor(double w, double degreesPerKm) {

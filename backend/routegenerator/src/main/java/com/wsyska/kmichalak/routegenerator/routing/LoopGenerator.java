@@ -34,12 +34,10 @@ public final class LoopGenerator {
             return path.lengthM();
         }
 
-        // Względna odchyłka od zadanej długości, np. 0.04 = trasa o 4% za długa.
         public double deviation() {
             return (path.lengthM() - targetM) / targetM;
         }
 
-        // Część trasy, która biegnie odcinkami już wcześniej przejechanymi.
         public double reusedShare() {
             return path.lengthM() == 0 ? 0 : reusedLengthM / path.lengthM();
         }
@@ -50,13 +48,17 @@ public final class LoopGenerator {
     private final Graph graph;
     private final SpatialIndex index;
     private final Options options;
-    private final Dijkstra dijkstra;
+    private final Router router;
 
     public LoopGenerator(Graph graph, SpatialIndex index, Options options) {
+        this(graph, index, options, new AStar(graph));
+    }
+
+    public LoopGenerator(Graph graph, SpatialIndex index, Options options, Router router) {
         this.graph = graph;
         this.index = index;
         this.options = options;
-        this.dijkstra = new Dijkstra(graph);
+        this.router = router;
     }
 
     public Optional<LoopResult> generate(int start, double distanceM, EdgeCost cost, long seed) {
@@ -119,11 +121,10 @@ public final class LoopGenerator {
         waypoints = Arrays.copyOf(waypoints, count);
 
         IntHashSet usedSegments = new IntHashSet(256);
-        EdgeCost penalized = (g, e) -> {
+        EdgeCost penalized = EdgeCost.withMinCostPerMeter((g, e) -> {
             double c = cost.cost(g, e);
             return usedSegments.contains(g.edgeSegment(e)) ? c * options.reusePenalty() : c;
-        };
-        // Pętla o długości L nie oddala się od startu o więcej niż L/2; zostawiamy zapas.
+        }, cost.minCostPerMeter() * Math.min(1, options.reusePenalty()));
         SearchBounds bounds = SearchBounds.circle(graph.lat(start), graph.lon(start), BOUNDS_FACTOR * distanceM);
 
         int[] edges = new int[64];
@@ -131,7 +132,7 @@ public final class LoopGenerator {
         int current = start;
         for (int i = 0; i <= count; i++) {
             int target = i < count ? waypoints[i] : start;
-            Optional<PathResult> leg = dijkstra.route(current, target, penalized, bounds);
+            Optional<PathResult> leg = router.route(current, target, penalized, bounds);
             if (leg.isEmpty()) {
                 return Optional.empty();
             }

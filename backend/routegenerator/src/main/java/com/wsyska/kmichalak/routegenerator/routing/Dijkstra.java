@@ -4,7 +4,6 @@ import com.wsyska.kmichalak.routegenerator.graph.Graph;
 
 import java.util.Optional;
 
-
 public final class Dijkstra implements Router {
 
     private final Graph graph;
