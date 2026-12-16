@@ -20,6 +20,8 @@ export type RouteParams = {
   avoidMainRoads: boolean;
 };
 
+export type RouteRun = [category: string, from: number, to: number];
+
 export type RouteProperties = {
   variant?: number;
   seed?: number;
@@ -29,9 +31,10 @@ export type RouteProperties = {
   durationMin?: number;
   turns?: number;
   turnsPerKm?: number;
-  pavedPct?: number;
-  unpavedPct?: number;
-  unknownSurfacePct?: number;
+  surfaceShares?: Record<string, number>;
+  roadShares?: Record<string, number>;
+  surfaceRuns?: RouteRun[];
+  roadRuns?: RouteRun[];
   stroke?: string;
   "stroke-width"?: number;
   "line-opacity"?: number;

@@ -13,6 +13,7 @@ import com.wsyska.kmichalak.routegenerator.routing.LoopDiagnostics;
 import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
 import com.wsyska.kmichalak.routegenerator.routing.PreferenceCost;
 import com.wsyska.kmichalak.routegenerator.routing.RouteMetrics;
+import com.wsyska.kmichalak.routegenerator.routing.RouteSegments;
 import com.wsyska.kmichalak.routegenerator.routing.StartSelector;
 import com.wsyska.kmichalak.routegenerator.services.RouteService;
 import com.wsyska.kmichalak.routegenerator.services.RoutingEngine;
@@ -101,9 +102,11 @@ public class RouteServiceImpl implements RouteService {
             props.put("durationMin", Math.round(m.durationMin()));
             props.put("turns", m.turns());
             props.put("turnsPerKm", round(m.turnsPerKm(), 2));
-            props.put("pavedPct", round(m.pavedShare() * 100, 1));
-            props.put("unpavedPct", round(m.unpavedShare() * 100, 1));
-            props.put("unknownSurfacePct", round(m.unknownSurfaceShare() * 100, 1));
+            RouteSegments segments = RouteSegments.of(graph, v.loop().path());
+            props.put("surfaceShares", percentages(segments.surfaceShares()));
+            props.put("roadShares", percentages(segments.roadShares()));
+            props.put("surfaceRuns", runs(segments.surface()));
+            props.put("roadRuns", runs(segments.road()));
             props.put("stroke", COLORS[i % COLORS.length]);
             props.put("stroke-width", 4);
             features.add(GeoJson.feature(graph, v.loop().path(), props));
@@ -189,6 +192,18 @@ public class RouteServiceImpl implements RouteService {
     @Override
     public List<ProfileDto> profiles() {
         return profiles.all().stream().map(ProfileDto::from).toList();
+    }
+
+    private static Map<String, Double> percentages(Map<String, Double> shares) {
+        return shares.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> round(entry.getValue() * 100, 1),
+                        (a, b) -> a, LinkedHashMap::new));
+    }
+
+    private static List<List<Object>> runs(List<RouteSegments.Run> runs) {
+        return runs.stream()
+                .map(run -> List.<Object>of(run.category(), run.from(), run.to()))
+                .toList();
     }
 
     private static double round(double value, int decimals) {

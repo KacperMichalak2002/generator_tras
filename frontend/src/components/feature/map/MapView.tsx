@@ -14,10 +14,12 @@ import { DEFAULT_CENTER, DEFAULT_ZOOM } from "../../../config/map";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useRouteStore } from "../../../stores/routeStore";
 import type { RouteCollection } from "../../../types/route";
+import { detailFeatures } from "../routePanel/routeDetails";
 
 setWorkerUrl(workerUrl);
 
 const ROUTES_SOURCE = "routes";
+const DETAILS_SOURCE = "route-details";
 const GEOLOCATE_WAITING = "maplibregl-ctrl-geolocate-waiting";
 const EMPTY: RouteCollection = { type: "FeatureCollection", features: [] };
 
@@ -50,6 +52,7 @@ function highlight(
 function MapView() {
   const routes = useRouteStore((s) => s.routes);
   const selectedVariant = useRouteStore((s) => s.selectedVariant);
+  const detailMode = useRouteStore((s) => s.detailMode);
   const start = useRouteStore((s) => s.start);
   const containerRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<Marker | null>(null);
@@ -114,6 +117,21 @@ function MapView() {
           "line-opacity": ["coalesce", ["get", "line-opacity"], 0.85],
         },
       });
+      instance.addSource(DETAILS_SOURCE, { type: "geojson", data: EMPTY });
+      instance.addLayer({
+        id: "route-details-casing",
+        type: "line",
+        source: DETAILS_SOURCE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 9 },
+      });
+      instance.addLayer({
+        id: "route-details-line",
+        type: "line",
+        source: DETAILS_SOURCE,
+        layout: { "line-join": "round", "line-cap": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": 5 },
+      });
       setMap(instance);
     });
 
@@ -143,6 +161,17 @@ function MapView() {
       .getSource<GeoJSONSource>(ROUTES_SOURCE)
       ?.setData(routes ? highlight(routes, selectedVariant) : EMPTY);
   }, [map, routes, selectedVariant]);
+
+  useEffect(() => {
+    if (!map) return;
+    const selected =
+      routes && selectedVariant !== null
+        ? routes.features[selectedVariant]
+        : undefined;
+    map
+      .getSource<GeoJSONSource>(DETAILS_SOURCE)
+      ?.setData(selected ? detailFeatures(selected, detailMode) : EMPTY);
+  }, [map, routes, selectedVariant, detailMode]);
 
   useEffect(() => {
     if (!map) return;

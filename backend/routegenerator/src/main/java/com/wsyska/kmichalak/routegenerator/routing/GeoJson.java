@@ -21,12 +21,7 @@ public final class GeoJson {
             }
             first = false;
             sb.append('"').append(escape(p.getKey())).append("\":");
-            Object value = p.getValue();
-            if (value instanceof Number number) {
-                sb.append(String.format(Locale.ROOT, "%s", number));
-            } else {
-                sb.append('"').append(escape(String.valueOf(value))).append('"');
-            }
+            appendValue(sb, p.getValue());
         }
         sb.append("},\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
         int[] edges = path.edges();
@@ -54,6 +49,37 @@ public final class GeoJson {
                         .collect(Collectors.joining(",")) + "],";
         return "{\"type\":\"FeatureCollection\"," + warningList
                 + "\"features\":[" + String.join(",", features) + "]}";
+    }
+
+    private static void appendValue(StringBuilder sb, Object value) {
+        if (value == null) {
+            sb.append("null");
+        } else if (value instanceof Number || value instanceof Boolean) {
+            sb.append(String.format(Locale.ROOT, "%s", value));
+        } else if (value instanceof Map<?, ?> map) {
+            sb.append('{');
+            boolean first = true;
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                if (!first) {
+                    sb.append(',');
+                }
+                first = false;
+                sb.append('"').append(escape(String.valueOf(entry.getKey()))).append("\":");
+                appendValue(sb, entry.getValue());
+            }
+            sb.append('}');
+        } else if (value instanceof List<?> list) {
+            sb.append('[');
+            for (int i = 0; i < list.size(); i++) {
+                if (i > 0) {
+                    sb.append(',');
+                }
+                appendValue(sb, list.get(i));
+            }
+            sb.append(']');
+        } else {
+            sb.append('"').append(escape(String.valueOf(value))).append('"');
+        }
     }
 
     private static String escape(String s) {

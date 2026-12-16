@@ -11,6 +11,14 @@ import useSaveRoute from "../../../hooks/useSaveRoute";
 import { useAuthStore } from "../../../stores/authStore";
 import { useRouteStore, type RouteOrigin } from "../../../stores/routeStore";
 import type { RouteCollection, Subprofile } from "../../../types/route";
+import {
+  category,
+  DETAIL_MODE_KEYS,
+  DETAIL_MODES,
+  hasDetails,
+  sharesOf,
+  type DetailMode,
+} from "./routeDetails";
 import { VEHICLE_INFO } from "./routeProfiles";
 
 type RouteFeature = RouteCollection["features"][number];
@@ -37,7 +45,7 @@ function formatDuration(minutes: number): string {
 }
 
 function metrics(properties: RouteFeature["properties"]): string[] {
-  const { durationMin, turns, turnsPerKm, pavedPct, unpavedPct } = properties;
+  const { durationMin, turns, turnsPerKm } = properties;
   const parts: string[] = [];
   if (durationMin !== undefined) parts.push(formatDuration(durationMin));
   if (turns !== undefined) {
@@ -48,12 +56,57 @@ function metrics(properties: RouteFeature["properties"]): string[] {
         : `${turns} ${label}`,
     );
   }
-  if (pavedPct !== undefined && unpavedPct !== undefined) {
-    parts.push(
-      `utwardzona ${Math.round(pavedPct)}%, nieutwardzona ${Math.round(unpavedPct)}%`,
-    );
-  }
   return parts;
+}
+
+function ShareBar({
+  feature,
+  mode,
+}: {
+  feature: RouteFeature;
+  mode: DetailMode;
+}) {
+  const shares = sharesOf(feature, mode);
+  if (shares.length === 0) return null;
+  return (
+    <span
+      aria-hidden
+      className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-line"
+    >
+      {shares.map(([code, pct]) => (
+        <span
+          key={code}
+          style={{
+            width: `${pct}%`,
+            backgroundColor: category(mode, code).color,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function DetailLegend({
+  feature,
+  mode,
+}: {
+  feature: RouteFeature;
+  mode: DetailMode;
+}) {
+  return (
+    <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      {sharesOf(feature, mode).map(([code, pct]) => (
+        <li key={code} className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="size-2.5 shrink-0 rounded-sm"
+            style={{ backgroundColor: category(mode, code).color }}
+          />
+          {category(mode, code).label} {formatKm(pct)}%
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function defaultName(
@@ -74,6 +127,8 @@ function VariantList() {
   const selectVariant = useRouteStore((s) => s.selectVariant);
   const savedVariants = useRouteStore((s) => s.savedVariants);
   const markVariantSaved = useRouteStore((s) => s.markVariantSaved);
+  const detailMode = useRouteStore((s) => s.detailMode);
+  const setDetailMode = useRouteStore((s) => s.setDetailMode);
   const user = useAuthStore((s) => s.user);
   const saveRoute = useSaveRoute();
   const { regenerate, isPending, error } = useGenerateRoutes();
@@ -136,6 +191,21 @@ function VariantList() {
           {warning}
         </p>
       ))}
+      {hasDetails(routes) && (
+        <div className="mb-2 flex overflow-hidden rounded-lg border border-line text-sm">
+          {DETAIL_MODE_KEYS.map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={detailMode === mode}
+              onClick={() => setDetailMode(mode)}
+              className="flex-1 cursor-pointer bg-white px-2 py-1.5 not-first:border-l not-first:border-line aria-pressed:bg-primary-soft aria-pressed:font-semibold aria-pressed:text-primary"
+            >
+              {DETAIL_MODES[mode].label}
+            </button>
+          ))}
+        </div>
+      )}
       <ul className="flex flex-col gap-1.5">
         {routes.features.map((feature, index) => {
           const { lengthKm, deviationPct, stroke, variant } =
@@ -156,7 +226,7 @@ function VariantList() {
                   className="size-3 shrink-0 rounded-full"
                   style={{ backgroundColor: stroke ?? DEFAULT_COLOR }}
                 />
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-semibold">
                       {lengthKm !== undefined
@@ -174,6 +244,7 @@ function VariantList() {
                       {d}
                     </span>
                   ))}
+                  <ShareBar feature={feature} mode={detailMode} />
                 </span>
               </button>
               {user && origin && (
@@ -193,6 +264,19 @@ function VariantList() {
           );
         })}
       </ul>
+
+      {hasDetails(routes) &&
+        (selectedVariant !== null && routes.features[selectedVariant] ? (
+          <DetailLegend
+            feature={routes.features[selectedVariant]}
+            mode={detailMode}
+          />
+        ) : (
+          <p className="mt-3 text-sm text-muted">
+            Wybierz wariant, żeby zobaczyć na mapie, gdzie jest który rodzaj
+            drogi.
+          </p>
+        ))}
 
       {!user && origin && (
         <p className="mt-3 text-sm">

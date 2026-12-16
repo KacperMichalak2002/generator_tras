@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { DetailMode } from "../components/feature/routePanel/routeDetails";
 import type {
   RouteCollection,
   RouteParams,
@@ -27,6 +28,7 @@ type RouteState = {
   origin: RouteOrigin | null;
   selectedVariant: number | null;
   savedVariants: number[];
+  detailMode: DetailMode;
 
   updateParams: (patch: Partial<RouteParams>) => void;
   setStart: (start: [number, number] | null) => void;
@@ -34,6 +36,7 @@ type RouteState = {
   clearRoutes: () => void;
   selectVariant: (variant: number | null) => void;
   markVariantSaved: (routes: RouteCollection, variant: number) => void;
+  setDetailMode: (mode: DetailMode) => void;
 };
 
 export const useRouteStore = create<RouteState>()((set) => ({
@@ -43,6 +46,7 @@ export const useRouteStore = create<RouteState>()((set) => ({
   origin: null,
   selectedVariant: null,
   savedVariants: [],
+  detailMode: "surface",
 
   updateParams: (patch) => set((s) => ({ params: { ...s.params, ...patch } })),
   setStart: (start) => set({ start }),
@@ -57,4 +61,5 @@ export const useRouteStore = create<RouteState>()((set) => ({
         ? { savedVariants: [...s.savedVariants, variant] }
         : {},
     ),
+  setDetailMode: (detailMode) => set({ detailMode }),
 }));
