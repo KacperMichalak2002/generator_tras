@@ -17,6 +17,12 @@ Podprofile (rower: szosa, gravel, MTB; motocykl: szosa, teren) są opisane w pli
 
 Nowy podprofil nie wymaga zmian w kodzie: wystarczy plik `*.yaml` w katalogu wskazanym zmienną `ROUTING_PROFILES_DIR`. Plik o tym samym `id` co wbudowany zastępuje go. Po restarcie backendu nowy podprofil pojawia się w formularzu.
 
+## Testy i pomiary
+
+`./mvnw verify` w `backend/routegenerator` uruchamia wszystkie testy (testy bazy potrzebują działającego Dockera) i tworzy raport pokrycia JaCoCo w `target/site/jacoco/index.html`. Pakiety `routing` i `profile` mają próg 70% pokrytych linii (NFR-08); niższe pokrycie daje ostrzeżenie w logu.
+
+Pomiary na prawdziwej mapie uruchamia klasa `osm.BenchmarkDemo` z argumentami `data/poland.osm.pbf 30 wyniki.csv`: czas trzech wariantów dla roweru 100 km i motocykla 300 km (NFR-01), dokładność długości (NFR-03) i 20 równoczesnych zapytań (NFR-06).
+
 ## Docker
 
 Cała aplikacja (backend z wbudowanym frontendem i baza PostgreSQL) startuje jednym poleceniem z katalogu głównego repozytorium:
@@ -27,13 +33,13 @@ docker compose up --build
 
 Potem otwórz `http://localhost:8080`.
 
-Plik mapy musi leżeć w `backend/routegenerator/data/`, ten katalog jest podpinany do kontenera. Domyślnie używany jest `poland-latest.osm.pbf`. Jeśli obok leży już plik `.graph` zbudowany wcześniej z IntelliJ, kontener wczyta go w kilka sekund i wystarczy mu ok. 3 GB pamięci. Pierwszy import całej Polski w kontenerze potrzebuje ok. 20 GB, więc wygodniej zbudować graf raz w IntelliJ albo użyć mniejszej mapy.
+Plik mapy musi leżeć w `backend/routegenerator/data/`, ten katalog jest podpinany do kontenera. Domyślnie używany jest `poland.osm.pbf`. Jeśli obok leży już plik `.graph` zbudowany wcześniej z IntelliJ, kontener wczyta go w kilka sekund i wystarczy mu ok. 3 GB pamięci. Pierwszy import całej Polski w kontenerze potrzebuje ok. 20 GB, więc wygodniej zbudować graf raz w IntelliJ albo użyć mniejszej mapy.
 
 Ustawienia można nadpisać w pliku `.env` obok `compose.yaml`:
 
 | Zmienna | Domyślnie | Znaczenie |
 | --- | --- | --- |
-| `MAP_FILE` | `poland-latest.osm.pbf` | nazwa pliku mapy w `backend/routegenerator/data/` |
+| `MAP_FILE` | `poland.osm.pbf` | nazwa pliku mapy w `backend/routegenerator/data/` |
 | `JAVA_OPTS` | `-XX:MaxRAMPercentage=75` | opcje JVM, np. `-Xmx3g` |
 | `JWT_SECRET` | sekret tylko do użytku lokalnego | sekret podpisu tokenów, co najmniej 32 znaki |
 | `APP_PORT` | `8080` | port aplikacji na komputerze |
