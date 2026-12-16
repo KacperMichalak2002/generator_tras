@@ -1,12 +1,16 @@
 import type { FeatureCollection, LineString } from "geojson";
 export type VehicleType = "bike" | "motorcycle";
 
-export type SubprofileId =
-  | "bike_road"
-  | "gravel"
-  | "mtb"
-  | "moto_road"
-  | "moto_offroad";
+export type SubprofileId = string;
+
+export type Subprofile = {
+  id: SubprofileId;
+  name: string;
+  vehicle: VehicleType;
+  minKm: number;
+  maxKm: number;
+  speedKmh: number;
+};
 
 export type RouteParams = {
   vehicle: VehicleType;

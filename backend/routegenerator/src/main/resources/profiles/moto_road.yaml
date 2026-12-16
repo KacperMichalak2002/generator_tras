@@ -1,0 +1,53 @@
+id: moto_road
+name: Szosa
+vehicle: motorcycle
+order: 1
+distanceKm:
+  min: 20
+  max: 500
+speedKmh: 60
+access:
+  keys: [motorcycle, motor_vehicle, vehicle, access]
+  allow: [yes, designated, permissive, destination]
+  deny: [no, private, agricultural, forestry, delivery, customers]
+highways:
+  trunk: 1.3
+  trunk_link: 1.3
+  primary: 1.1
+  primary_link: 1.1
+  secondary: 1.0
+  secondary_link: 1.0
+  tertiary: 1.0
+  tertiary_link: 1.0
+  unclassified: 1.2
+  residential: 1.6
+  living_street: 3.0
+  road: 1.5
+  service: 3.0
+surfaces:
+  default: 1.0
+  asphalt: 1.0
+  chipseal: 1.0
+  concrete: 1.0
+  paving_stones: 1.3
+  sett: 2.0
+  cobblestone: 3.0
+  unhewn_cobblestone: 4.0
+  compacted: 3.0
+  fine_gravel: 4.0
+  gravel: 5.0
+  pebblestone: 5.0
+  unpaved: 5.0
+  ground: 6.0
+  dirt: 6.0
+  earth: 6.0
+  grass: 8.0
+  sand: 8.0
+  mud: 8.0
+rules:
+  - when:
+      ford: yes
+    forbid: true
+  - when:
+      smoothness: [very_bad, horrible, very_horrible, impassable]
+    factor: 4.0

@@ -10,7 +10,7 @@ export type SavedRouteSummary = {
 };
 
 export type SavedRoute = SavedRouteSummary & {
-  vehicle: VehicleType;
+  vehicle: VehicleType | undefined;
 };
 
 export type SavedRouteDetails = SavedRouteSummary & {

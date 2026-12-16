@@ -23,20 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/*
- * import.osm.pbf (id drogi: węzły OSM, tagi):
- *   10: 1-2-3-4-5        residential            3 to skrzyżowanie z drogą 11
- *   11: 3-6-7            residential
- *   12: 5-8              highway=proposed       odrzucona
- *   13: 8-9-10-8         building=yes           odrzucona
- *   14: 11-12-13-11      pedestrian, area=yes   odrzucona
- *   15: 7-14             primary, oneway=yes, surface=asphalt, name=Testowa
- *   16: 14-15-999-16-17  track                  węzła 999 nie ma w pliku
- *   17: 1-18-19-20-1     residential            pętla podpięta tylko w węźle 1
- *   18: 30-31            service                odcięta wyspa
- *
- * Węzły grafu: 1, 3, 5, 7, 14, 15, 16, 17, 19 (środek pętli), 30, 31.
- */
 class OsmGraphImporterTest {
 
     private static final Map<Long, double[]> OSM_NODES = Map.ofEntries(
@@ -138,7 +124,6 @@ class OsmGraphImporterTest {
         for (int e = 0; e < g.edgeCount(); e++) {
             assertNotEquals(g.edgeSource(e), g.edgeTarget(e));
         }
-        // Po podziale są dwie drogi 1→19: przez 18 (zgodnie z drogą) i przez 20 (pod prąd pętli).
         int middle = node(g, 19);
         int viaEighteen = forwardEdge(g, node(g, 1), middle);
         int viaTwenty = forwardEdge(g, middle, node(g, 1));
@@ -180,7 +165,7 @@ class OsmGraphImporterTest {
     void bikeCostRespectsOneway() throws IOException {
         CsrGraph g = importFixture(1).graph();
         Dijkstra dijkstra = new Dijkstra(g);
-        EdgeCost bike = GraphImportDemo.demoBikeCost(g);
+        EdgeCost bike = GraphImportDemo.profileCost(g);
 
         assertTrue(dijkstra.route(node(g, 7), node(g, 14), bike).isPresent());
         assertEquals(Optional.empty(), dijkstra.route(node(g, 14), node(g, 7), bike));
@@ -194,7 +179,6 @@ class OsmGraphImporterTest {
 
         String json = GeoJson.feature(g, path, Map.of("lengthKm", 1.5));
 
-        // 1 -(2)- 3 -(6)- 7: pięć punktów, punkt 3 tylko raz
         assertEquals(5, json.split("\\],\\[").length);
         assertTrue(json.startsWith("{\"type\":\"Feature\""));
     }

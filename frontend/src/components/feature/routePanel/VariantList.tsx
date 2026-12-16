@@ -6,11 +6,12 @@ import {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link } from "react-router";
 import useGenerateRoutes from "../../../hooks/useGenerateRoutes";
+import useProfiles from "../../../hooks/useProfiles";
 import useSaveRoute from "../../../hooks/useSaveRoute";
 import { useAuthStore } from "../../../stores/authStore";
 import { useRouteStore, type RouteOrigin } from "../../../stores/routeStore";
-import type { RouteCollection } from "../../../types/route";
-import { findSubprofile, PROFILES, vehicleOf } from "./routeProfiles";
+import type { RouteCollection, Subprofile } from "../../../types/route";
+import { VEHICLE_INFO } from "./routeProfiles";
 
 type RouteFeature = RouteCollection["features"][number];
 
@@ -55,10 +56,15 @@ function metrics(properties: RouteFeature["properties"]): string[] {
   return parts;
 }
 
-function defaultName(origin: RouteOrigin, km: number): string {
-  const vehicle = PROFILES[vehicleOf(origin.subprofile)].label;
-  const subprofile = findSubprofile(origin.subprofile).label;
-  return `${vehicle}_${subprofile}_${Math.round(km)}km`;
+function defaultName(
+  origin: RouteOrigin,
+  profile: Subprofile | undefined,
+  km: number,
+): string {
+  const prefix = profile
+    ? `${VEHICLE_INFO[profile.vehicle].label}_${profile.name}`
+    : origin.subprofile;
+  return `${prefix}_${Math.round(km)}km`;
 }
 
 function VariantList() {
@@ -71,6 +77,7 @@ function VariantList() {
   const user = useAuthStore((s) => s.user);
   const saveRoute = useSaveRoute();
   const { regenerate, isPending, error } = useGenerateRoutes();
+  const profiles = useProfiles();
 
   if (!routes || routes.features.length === 0) return null;
 
@@ -80,7 +87,10 @@ function VariantList() {
     if (!origin || !routes) return;
     const km = feature.properties.lengthKm ?? origin.distanceKm;
     const name = window
-      .prompt("Nazwa trasy", defaultName(origin, km))
+      .prompt(
+        "Nazwa trasy",
+        defaultName(origin, profiles.find(origin.subprofile), km),
+      )
       ?.trim();
     if (!name) return;
 

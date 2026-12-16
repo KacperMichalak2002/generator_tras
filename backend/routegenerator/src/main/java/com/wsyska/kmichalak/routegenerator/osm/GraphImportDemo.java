@@ -3,6 +3,8 @@ package com.wsyska.kmichalak.routegenerator.osm;
 import com.wsyska.kmichalak.routegenerator.graph.CsrGraph;
 import com.wsyska.kmichalak.routegenerator.graph.GeoUtils;
 import com.wsyska.kmichalak.routegenerator.graph.Graph;
+import com.wsyska.kmichalak.routegenerator.profile.ProfileCost;
+import com.wsyska.kmichalak.routegenerator.profile.ProfileReader;
 import com.wsyska.kmichalak.routegenerator.routing.Dijkstra;
 import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
 import com.wsyska.kmichalak.routegenerator.routing.GeoJson;
@@ -14,14 +16,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-
 
 public final class GraphImportDemo {
-
-    private static final Set<String> NO_BIKE_HIGHWAYS =
-            Set.of("motorway", "motorway_link", "trunk", "trunk_link", "steps");
-    private static final Set<String> NO_ACCESS = Set.of("no", "private");
 
     private GraphImportDemo() {
     }
@@ -37,7 +33,7 @@ public final class GraphImportDemo {
         }
 
         CsrGraph graph = result.graph();
-        EdgeCost cost = demoBikeCost(graph);
+        EdgeCost cost = profileCost(graph);
         int from = nearestNode(graph, Double.parseDouble(args[1]), Double.parseDouble(args[2]));
         int to = nearestNode(graph, Double.parseDouble(args[3]), Double.parseDouble(args[4]));
 
@@ -59,36 +55,9 @@ public final class GraphImportDemo {
         }
     }
 
-    static EdgeCost demoBikeCost(Graph graph) {
-        int n = graph.attributeCount();
-        boolean[] forward = new boolean[n];
-        boolean[] backward = new boolean[n];
-        for (int a = 0; a < n; a++) {
-            Map<String, String> tags = graph.attributeTags(a);
-            boolean allowed = bikeAllowed(tags);
-            Oneway oneway = Oneway.of(tags, "bicycle");
-            forward[a] = allowed && oneway.allows(false);
-            backward[a] = allowed && oneway.allows(true);
-        }
-        return (g, e) -> {
-            int a = g.edgeAttributes(e);
-            boolean ok = g.isReverse(e) ? backward[a] : forward[a];
-            return ok ? g.edgeLength(e) : Double.POSITIVE_INFINITY;
-        };
-    }
-
-    private static boolean bikeAllowed(Map<String, String> tags) {
-        String bicycle = tags.get("bicycle");
-        if (bicycle != null) {
-            return !"no".equals(bicycle) && !"use_sidepath".equals(bicycle);
-        }
-        String highway = tags.get("highway");
-        if (highway == null || NO_BIKE_HIGHWAYS.contains(highway)) {
-            return false;
-        }
-        String vehicle = tags.get("vehicle");
-        String access = vehicle != null ? vehicle : tags.get("access");
-        return access == null || !NO_ACCESS.contains(access);
+    static EdgeCost profileCost(Graph graph) {
+        String id = System.getProperty("profile", "gravel");
+        return ProfileCost.of(ProfileReader.readResource("profiles/" + id + ".yaml"), graph);
     }
 
     static int nearestNode(Graph graph, double lat, double lon) {
@@ -107,7 +76,6 @@ public final class GraphImportDemo {
         return best;
     }
 
-    // Wczytanie grafu z pliku .graph (szybko) albo import PBF (pierwszy raz), z wypisaniem statystyk.
     static GraphLoader.Loaded load(Path pbf) throws IOException {
         GraphLoader.Loaded loaded = GraphLoader.load(pbf);
         if (loaded.importStats() != null) {

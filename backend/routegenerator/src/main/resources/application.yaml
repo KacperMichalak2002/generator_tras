@@ -11,6 +11,7 @@ routing:
   snap-radius-m: 500
   variants: 3
   candidates: 6
+  profiles-dir: ${ROUTING_PROFILES_DIR:}
 
 app:
   jwt:

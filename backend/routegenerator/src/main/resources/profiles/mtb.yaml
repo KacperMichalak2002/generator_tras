@@ -1,0 +1,66 @@
+id: mtb
+name: MTB
+vehicle: bike
+order: 3
+distanceKm:
+  min: 5
+  max: 200
+speedKmh: 14
+oneway: bicycle
+access:
+  keys: [bicycle, vehicle, access]
+  allow: [yes, designated, permissive, destination]
+  deny: [no, private, use_sidepath, dismount, agricultural, forestry, delivery]
+highways:
+  trunk: 6.0
+  trunk_link: 6.0
+  primary: 4.0
+  primary_link: 4.0
+  secondary: 2.5
+  secondary_link: 2.5
+  tertiary: 1.6
+  tertiary_link: 1.6
+  unclassified: 1.1
+  residential: 1.3
+  living_street: 1.5
+  road: 1.2
+  service: 1.5
+  cycleway: 1.1
+  track: 0.7
+  path: 0.8
+  footway:
+    factor: 1.5
+    onlyIfAllowed: true
+  pedestrian:
+    factor: 2.5
+    onlyIfAllowed: true
+  bridleway:
+    factor: 1.0
+    onlyIfAllowed: true
+surfaces:
+  default: 1.0
+  asphalt: 1.3
+  chipseal: 1.3
+  concrete: 1.3
+  paving_stones: 1.4
+  compacted: 0.9
+  fine_gravel: 0.9
+  gravel: 0.9
+  unpaved: 0.8
+  ground: 0.8
+  dirt: 0.8
+  earth: 0.8
+  grass: 1.1
+  rock: 1.2
+  sand: 1.5
+  mud: 1.8
+rules:
+  - when:
+      motorroad: yes
+    forbid: true
+  - when:
+      mtb:scale: [4, 5, 6]
+    forbid: true
+  - when:
+      ford: yes
+    factor: 1.5

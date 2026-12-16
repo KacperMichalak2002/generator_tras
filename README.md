@@ -11,12 +11,19 @@ Generator tras w pętli: podajesz punkt startowy i dystans, a aplikacja wyznacza
 
 Plik mapy zapisz jako `backend/routegenerator/data/poland.osm.pbf` albo wskaż jego ścieżkę zmienną `ROUTING_PBF`. Pierwszy start buduje z mapy graf dróg (kilka minut), kolejne wczytują go z gotowego pliku `.graph`.
 
+## Profile tras
+
+Podprofile (rower: szosa, gravel, MTB; motocykl: szosa, teren) są opisane w plikach YAML w `backend/routegenerator/src/main/resources/profiles/`. Każdy plik określa zakres dystansu, średnią prędkość, dozwolone typy dróg z wagami, reguły dostępu na tagach OSM, wagi nawierzchni i dodatkowe reguły.
+
+Nowy podprofil nie wymaga zmian w kodzie: wystarczy plik `*.yaml` w katalogu wskazanym zmienną `ROUTING_PROFILES_DIR`. Plik o tym samym `id` co wbudowany zastępuje go. Po restarcie backendu nowy podprofil pojawia się w formularzu.
+
 ## IntelliJ IDEA
 
 1. Otwórz katalog `backend/routegenerator` jako projekt Maven i ustaw SDK na JDK 21 (File > Project Structure > SDK).
 2. W Run > Edit Configurations wybierz `RoutegeneratorApplication` i ustaw:
    - **Active profiles**: `dev` (jeśli pola nie widać: Modify options > Active profiles),
-   - opcjonalnie zmienną środowiskową `ROUTING_PBF` ze ścieżką do pliku mapy.
+   - opcjonalnie zmienną środowiskową `ROUTING_PBF` ze ścieżką do pliku mapy (np. `data/poland-latest.osm.pbf`, jeśli plik ma inną nazwę niż `poland.osm.pbf`),
+   - opcjonalnie `ROUTING_PROFILES_DIR` z katalogiem własnych profili tras.
 3. Uruchom `RoutegeneratorApplication`. API działa na `http://localhost:8080`.
 4. W terminalu IntelliJ (otwiera się w `backend/routegenerator`) uruchom frontend:
 

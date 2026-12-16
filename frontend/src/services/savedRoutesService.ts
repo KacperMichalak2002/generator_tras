@@ -1,10 +1,8 @@
 import type { LineString } from "geojson";
 import { isAxiosError } from "axios";
 import { apiClient } from "../api/apiClient";
-import { vehicleOf } from "../components/feature/routePanel/routeProfiles";
 import type { SubprofileId } from "../types/route";
 import type {
-  SavedRoute,
   SavedRouteDetails,
   SavedRouteSummary,
 } from "../types/savedRoute";
@@ -20,11 +18,8 @@ async function request<T>(send: () => Promise<{ data: T }>): Promise<T> {
   }
 }
 
-export async function getSavedRoutes(): Promise<SavedRoute[]> {
-  const routes = await request(() =>
-    apiClient.get<SavedRouteSummary[]>("/me/routes"),
-  );
-  return routes.map((r) => ({ ...r, vehicle: vehicleOf(r.subprofile) }));
+export function getSavedRoutes(): Promise<SavedRouteSummary[]> {
+  return request(() => apiClient.get<SavedRouteSummary[]>("/me/routes"));
 }
 
 export function getSavedRoute(id: number): Promise<SavedRouteDetails> {

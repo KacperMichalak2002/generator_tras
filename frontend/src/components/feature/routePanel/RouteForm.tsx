@@ -2,13 +2,14 @@ import { faRoute } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { SubmitEvent } from "react";
 import useGenerateRoutes from "../../../hooks/useGenerateRoutes";
+import useProfiles from "../../../hooks/useProfiles";
 import { useRouteStore } from "../../../stores/routeStore";
 import type {
   RouteParams,
   SubprofileId,
   VehicleType,
 } from "../../../types/route";
-import { clamp, findSubprofile, PROFILES, VEHICLES } from "./routeProfiles";
+import { clamp, VEHICLE_INFO } from "./routeProfiles";
 
 const group = "flex min-w-0 flex-col gap-1.5";
 const label = "mb-1.5 text-sm font-semibold";
@@ -22,28 +23,52 @@ function RouteForm() {
   const start = useRouteStore((s) => s.start);
   const setStart = useRouteStore((s) => s.setStart);
   const { generate, isPending, error } = useGenerateRoutes();
-  const sub = findSubprofile(params.subprofile);
+  const profiles = useProfiles();
+  const sub =
+    profiles.find(params.subprofile) ??
+    profiles.forVehicle(params.vehicle)[0] ??
+    profiles.profiles[0];
+
+  if (!sub) {
+    return profiles.error ? (
+      <p role="alert" className="text-sm text-red-600">
+        {profiles.error.message}
+      </p>
+    ) : (
+      <p className="text-muted">
+        {profiles.isPending ? "Wczytywanie profili…" : "Brak profili tras."}
+      </p>
+    );
+  }
 
   function update<K extends keyof RouteParams>(key: K, value: RouteParams[K]) {
     updateParams({ [key]: value });
   }
 
-  function selectSubprofile(id: SubprofileId, vehicle = params.vehicle) {
-    const s = findSubprofile(id);
+  function selectSubprofile(id: SubprofileId) {
+    const s = profiles.find(id);
+    if (!s) return;
     updateParams({
-      vehicle,
-      subprofile: id,
+      vehicle: s.vehicle,
+      subprofile: s.id,
       distanceKm: clamp(params.distanceKm, s.minKm, s.maxKm),
     });
   }
 
   function selectVehicle(vehicle: VehicleType) {
-    selectSubprofile(PROFILES[vehicle].subprofiles[0].id, vehicle);
+    const first = profiles.forVehicle(vehicle)[0];
+    if (first) selectSubprofile(first.id);
   }
 
   function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    generate(params);
+    if (!sub) return;
+    generate({
+      ...params,
+      vehicle: sub.vehicle,
+      subprofile: sub.id,
+      distanceKm: clamp(params.distanceKm, sub.minKm, sub.maxKm),
+    });
   }
 
   return (
@@ -54,16 +79,16 @@ function RouteForm() {
       <fieldset className={group}>
         <legend className={label}>Pojazd</legend>
         <div className={segmented}>
-          {VEHICLES.map((v) => (
+          {profiles.vehicles.map((v) => (
             <button
               key={v}
               type="button"
               className={segment}
-              aria-pressed={params.vehicle === v}
+              aria-pressed={sub.vehicle === v}
               onClick={() => selectVehicle(v)}
             >
-              <FontAwesomeIcon icon={PROFILES[v].icon} />
-              {PROFILES[v].label}
+              <FontAwesomeIcon icon={VEHICLE_INFO[v].icon} />
+              {VEHICLE_INFO[v].label}
             </button>
           ))}
         </div>
@@ -72,15 +97,15 @@ function RouteForm() {
       <fieldset className={group}>
         <legend className={label}>Rodzaj</legend>
         <div className={segmented}>
-          {PROFILES[params.vehicle].subprofiles.map((s) => (
+          {profiles.forVehicle(sub.vehicle).map((s) => (
             <button
               key={s.id}
               type="button"
               className={segment}
-              aria-pressed={params.subprofile === s.id}
+              aria-pressed={sub.id === s.id}
               onClick={() => selectSubprofile(s.id)}
             >
-              {s.label}
+              {s.name}
             </button>
           ))}
         </div>

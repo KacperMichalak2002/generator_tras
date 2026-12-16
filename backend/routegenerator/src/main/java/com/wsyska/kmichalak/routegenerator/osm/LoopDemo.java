@@ -40,7 +40,7 @@ public final class LoopDemo {
         SpatialIndex index = SpatialIndex.build(graph, 250);
         System.out.printf("Indeks przestrzenny: %d ms%n", (System.nanoTime() - t0) / 1_000_000);
 
-        EdgeCost cost = GraphImportDemo.demoBikeCost(graph);
+        EdgeCost cost = GraphImportDemo.profileCost(graph);
         LoopGenerator generator = new LoopGenerator(graph, index, LoopGenerator.Options.defaults());
         int start = index.nearest(lat, lon, 500, v -> hasUsableEdge(graph, cost, v));
         if (start < 0) {

@@ -1,0 +1,71 @@
+id: gravel
+name: Gravel
+vehicle: bike
+order: 2
+distanceKm:
+  min: 5
+  max: 200
+speedKmh: 20
+oneway: bicycle
+access:
+  keys: [bicycle, vehicle, access]
+  allow: [yes, designated, permissive, destination]
+  deny: [no, private, use_sidepath, dismount, agricultural, forestry, delivery]
+highways:
+  trunk: 5.0
+  trunk_link: 5.0
+  primary: 3.0
+  primary_link: 3.0
+  secondary: 2.0
+  secondary_link: 2.0
+  tertiary: 1.4
+  tertiary_link: 1.4
+  unclassified: 1.0
+  residential: 1.1
+  living_street: 1.3
+  road: 1.2
+  service: 1.4
+  cycleway: 1.0
+  track: 0.8
+  path: 1.2
+  footway:
+    factor: 1.8
+    onlyIfAllowed: true
+  pedestrian:
+    factor: 2.5
+    onlyIfAllowed: true
+  bridleway:
+    factor: 1.5
+    onlyIfAllowed: true
+surfaces:
+  default: 1.0
+  asphalt: 1.1
+  chipseal: 1.1
+  concrete: 1.1
+  paving_stones: 1.3
+  sett: 1.6
+  cobblestone: 1.8
+  compacted: 0.8
+  fine_gravel: 0.8
+  gravel: 0.8
+  pebblestone: 1.0
+  unpaved: 0.85
+  ground: 0.9
+  dirt: 0.9
+  earth: 0.9
+  grass: 1.5
+  sand: 2.0
+  mud: 2.5
+rules:
+  - when:
+      motorroad: yes
+    forbid: true
+  - when:
+      tracktype: grade5
+    factor: 1.8
+  - when:
+      smoothness: [very_horrible, impassable]
+    forbid: true
+  - when:
+      ford: yes
+    factor: 2.0

@@ -2,6 +2,7 @@ import {
   faDownload,
   faMap,
   faPen,
+  faRoute,
   faTrash,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
@@ -9,13 +10,13 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  findSubprofile,
-  PROFILES,
+  VEHICLE_INFO,
   VEHICLES,
 } from "../components/feature/routePanel/routeProfiles";
 import PageLayout from "../components/layout/PageLayout/PageLayout";
 import useDeleteRoute from "../hooks/useDeleteRoute";
 import useDownloadGpx from "../hooks/useDownloadGpx";
+import useProfiles from "../hooks/useProfiles";
 import useRenameRoute from "../hooks/useRenameRoute";
 import useSavedRoutes from "../hooks/useSavedRoutes";
 import useShowSavedRoute from "../hooks/useShowSavedRoute";
@@ -51,7 +52,7 @@ const SORTS: Record<
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "Wszystkie" },
-  ...VEHICLES.map((v) => ({ value: v, label: PROFILES[v].label })),
+  ...VEHICLES.map((v) => ({ value: v, label: VEHICLE_INFO[v].label })),
 ];
 
 const segmented = "flex overflow-hidden rounded-lg border border-line";
@@ -86,6 +87,7 @@ function SavedRoutesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("newest");
   const { data, isPending, error } = useSavedRoutes();
+  const profiles = useProfiles();
   const navigate = useNavigate();
   const showRoute = useShowSavedRoute();
   const renameRoute = useRenameRoute();
@@ -125,9 +127,10 @@ function SavedRoutesPage() {
   const visible = useMemo(
     () =>
       (data ?? [])
+        .map((r) => ({ ...r, vehicle: profiles.find(r.subprofile)?.vehicle }))
         .filter((r) => filter === "all" || r.vehicle === filter)
         .toSorted(SORTS[sort].compare),
-    [data, filter, sort],
+    [data, filter, sort, profiles],
   );
 
   return (
@@ -184,13 +187,15 @@ function SavedRoutesPage() {
           <li key={r.id} className="rounded-xl border border-line p-4">
             <div className="flex items-start gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
-                <FontAwesomeIcon icon={PROFILES[r.vehicle].icon} />
+                <FontAwesomeIcon
+                  icon={r.vehicle ? VEHICLE_INFO[r.vehicle].icon : faRoute}
+                />
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="truncate font-semibold">{r.name}</h2>
                 <p className="text-sm text-muted">
-                  {PROFILES[r.vehicle].label} |{" "}
-                  {findSubprofile(r.subprofile).label} |{" "}
+                  {r.vehicle && `${VEHICLE_INFO[r.vehicle].label} | `}
+                  {profiles.find(r.subprofile)?.name ?? r.subprofile} |{" "}
                   {r.distanceKm.toLocaleString("pl-PL", {
                     maximumFractionDigits: 1,
                   })}{" "}

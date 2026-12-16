@@ -45,7 +45,7 @@ public final class CurvinessDemo {
         CurvatureIndex curvature = CurvatureIndex.build(graph);
         System.out.printf("Krętość odcinków: %d ms%n", (System.nanoTime() - t0) / 1_000_000);
 
-        EdgeCost cost = GraphImportDemo.demoBikeCost(graph);
+        EdgeCost cost = GraphImportDemo.profileCost(graph);
         LoopGenerator generator = new LoopGenerator(graph, index, LoopGenerator.Options.defaults());
         LoopPlanner planner = new LoopPlanner(graph, generator, curvature, TurnCounter.defaults(),
                 LoopPlanner.Options.defaults());

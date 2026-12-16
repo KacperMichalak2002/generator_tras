@@ -1,0 +1,52 @@
+id: moto_offroad
+name: Teren
+vehicle: motorcycle
+order: 2
+distanceKm:
+  min: 20
+  max: 150
+speedKmh: 35
+access:
+  keys: [motorcycle, motor_vehicle, vehicle, access]
+  allow: [yes, designated, permissive, destination]
+  deny: [no, private, agricultural, forestry, delivery, customers]
+highways:
+  primary: 3.0
+  primary_link: 3.0
+  secondary: 2.5
+  secondary_link: 2.5
+  tertiary: 2.0
+  tertiary_link: 2.0
+  unclassified: 1.5
+  residential: 2.0
+  road: 1.5
+  service: 2.5
+  track: 0.7
+  path:
+    factor: 1.0
+    onlyIfAllowed: true
+surfaces:
+  default: 1.2
+  asphalt: 1.6
+  chipseal: 1.6
+  concrete: 1.5
+  paving_stones: 1.6
+  sett: 1.5
+  compacted: 0.9
+  fine_gravel: 0.8
+  gravel: 0.8
+  pebblestone: 0.9
+  unpaved: 0.8
+  ground: 0.8
+  dirt: 0.8
+  earth: 0.8
+  grass: 1.2
+  sand: 1.3
+  mud: 1.5
+rules:
+  - when:
+      tracktype: grade1
+    factor: 1.5
+  - when:
+      smoothness: impassable
+    forbid: true

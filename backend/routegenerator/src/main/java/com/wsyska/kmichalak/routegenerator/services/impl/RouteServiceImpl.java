@@ -2,8 +2,11 @@ package com.wsyska.kmichalak.routegenerator.services.impl;
 
 import com.wsyska.kmichalak.routegenerator.config.RoutingProperties;
 import com.wsyska.kmichalak.routegenerator.dto.LoopRequest;
+import com.wsyska.kmichalak.routegenerator.dto.ProfileDto;
 import com.wsyska.kmichalak.routegenerator.exceptions.ApiException;
 import com.wsyska.kmichalak.routegenerator.graph.Graph;
+import com.wsyska.kmichalak.routegenerator.profile.Profile;
+import com.wsyska.kmichalak.routegenerator.profile.ProfileRegistry;
 import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
 import com.wsyska.kmichalak.routegenerator.routing.GeoJson;
 import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
@@ -30,50 +33,35 @@ public class RouteServiceImpl implements RouteService {
 
     private static final String[] COLORS = {"#e41a1c", "#377eb8", "#4daf4a", "#984ea3", "#ff7f00"};
 
-    private record Range(double minKm, double maxKm) {
-    }
-
-    private static final Map<String, Range> DISTANCE_LIMITS_KM = Map.of(
-            "bike_road", new Range(5, 200),
-            "gravel", new Range(5, 200),
-            "mtb", new Range(5, 200),
-            "moto_road", new Range(20, 500),
-            "moto_offroad", new Range(20, 150));
-
-    private static final Map<String, Double> SPEED_KMH = Map.of(
-            "bike_road", 25.0,
-            "gravel", 20.0,
-            "mtb", 14.0,
-            "moto_road", 60.0,
-            "moto_offroad", 30.0);
-
     private static final int DEFAULT_CURVINESS = 50;
 
     private final RoutingEngine engine;
     private final RoutingProperties properties;
+    private final ProfileRegistry profiles;
 
-    public RouteServiceImpl(RoutingEngine engine, RoutingProperties properties) {
+    public RouteServiceImpl(RoutingEngine engine, RoutingProperties properties, ProfileRegistry profiles) {
         this.engine = engine;
         this.properties = properties;
+        this.profiles = profiles;
     }
 
     @Override
     public String generateLoop(LoopRequest request) {
-        RoutingEngine.Ready ready = engine.require();
-        String profile = request.subprofile();
-
-        EdgeCost cost = ready.costs().get(profile);
-        if (cost == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_PROFILE",
-                    "Nieznany podprofil: " + profile);
-        }
-
-        Range range = DISTANCE_LIMITS_KM.get(profile);
+        Profile profile = profiles.find(request.subprofile())
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_PROFILE",
+                        "Nieznany podprofil: " + request.subprofile()));
         double km = request.distanceKm();
-        if (range != null && (km < range.minKm() || km > range.maxKm())) {
+        if (km < profile.minKm() || km > profile.maxKm()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "DISTANCE_OUT_OF_RANGE",
                     String.format(Locale.ROOT, "Dystans dla tego profilu musi mieścić się w zakresie %.0f-%.0f km",
-                            range.minKm(), range.maxKm()));
+                            profile.minKm(), profile.maxKm()));
+        }
+
+        RoutingEngine.Ready ready = engine.require();
+        EdgeCost cost = ready.costs().get(profile.id());
+        if (cost == null) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PROFILE_NOT_READY",
+                    "Profil " + profile.id() + " nie jest jeszcze gotowy, spróbuj za chwilę");
         }
 
         Graph graph = ready.graph();
@@ -90,7 +78,7 @@ public class RouteServiceImpl implements RouteService {
         int curviness = request.curviness() != null ? request.curviness() : DEFAULT_CURVINESS;
         PreferenceCost.Preferences preferences = new PreferenceCost.Preferences(
                 curviness / 100.0, Boolean.TRUE.equals(request.avoidMainRoads()));
-        double speedKmh = SPEED_KMH.getOrDefault(profile, 20.0);
+        double speedKmh = profile.speedKmh();
 
         long t0 = System.nanoTime();
         List<LoopPlanner.Variant> variants = ready.planner().plan(
@@ -119,7 +107,7 @@ public class RouteServiceImpl implements RouteService {
         }
 
         log.info("Pętla {} km, profil {}, krętość {}, ziarno {}: {} wariantów z {} kandydatów w {} ms",
-                km, profile, curviness, seed, features.size(), ready.planner().options().candidates(), ms);
+                km, profile.id(), curviness, seed, features.size(), ready.planner().options().candidates(), ms);
 
         if (features.isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_LOOP",
@@ -132,7 +120,12 @@ public class RouteServiceImpl implements RouteService {
 
     @Override
     public boolean isKnownSubprofile(String subprofile) {
-        return DISTANCE_LIMITS_KM.containsKey(subprofile);
+        return profiles.find(subprofile).isPresent();
+    }
+
+    @Override
+    public List<ProfileDto> profiles() {
+        return profiles.all().stream().map(ProfileDto::from).toList();
     }
 
     private static double round(double value, int decimals) {
