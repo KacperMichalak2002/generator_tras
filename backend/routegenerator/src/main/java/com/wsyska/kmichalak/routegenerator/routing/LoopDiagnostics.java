@@ -24,7 +24,7 @@ public final class LoopDiagnostics {
     static final double LOOP_KM_PER_RADIUS_KM = 2 * Math.PI * LoopGenerator.Options.defaults().detourFactor();
     private static final double ENOUGH_FACTOR = 2.0;
 
-    private record Reach(double roadLengthM, double farthestM) {
+    record Reach(double roadLengthM, double farthestM, IntHashSet visited) {
     }
 
     private final Graph graph;
@@ -35,7 +35,7 @@ public final class LoopDiagnostics {
 
     public Diagnosis diagnose(int start, double distanceM, EdgeCost cost) {
         double neededRadiusM = distanceM / LOOP_KM_PER_RADIUS_KM;
-        Reach reach = explore(start, distanceM, AREA_FACTOR * neededRadiusM, cost);
+        Reach reach = explore(start, distanceM, ENOUGH_FACTOR * distanceM, AREA_FACTOR * neededRadiusM, cost);
         Reason reason;
         if (reach.roadLengthM() < ISOLATED_FACTOR * distanceM) {
             reason = Reason.START_ISOLATED;
@@ -49,12 +49,20 @@ public final class LoopDiagnostics {
         return new Diagnosis(reason, reach.roadLengthM() / 1000, reach.farthestM() / 1000, distanceM / 1000);
     }
 
-    private Reach explore(int start, double distanceM, double wantedReachM, EdgeCost cost) {
+    boolean connected(int start, double distanceM, EdgeCost cost, IntHashSet visited) {
+        return explore(start, distanceM, ISOLATED_FACTOR * distanceM, 0, cost, visited).roadLengthM()
+                >= ISOLATED_FACTOR * distanceM;
+    }
+
+    private Reach explore(int start, double distanceM, double enough, double wantedReachM, EdgeCost cost) {
+        return explore(start, distanceM, enough, wantedReachM, cost, new IntHashSet(256));
+    }
+
+    private Reach explore(int start, double distanceM, double enough, double wantedReachM, EdgeCost cost,
+                          IntHashSet visited) {
         double startLat = graph.lat(start);
         double startLon = graph.lon(start);
         SearchBounds bounds = SearchBounds.circle(startLat, startLon, LoopGenerator.BOUNDS_FACTOR * distanceM);
-        double enough = ENOUGH_FACTOR * distanceM;
-        IntHashSet visited = new IntHashSet(256);
         IntHashSet segments = new IntHashSet(256);
         int[] queue = new int[256];
         int head = 0;
@@ -86,6 +94,6 @@ public final class LoopDiagnostics {
                 }
             }
         }
-        return new Reach(total, farthest);
+        return new Reach(total, farthest, visited);
     }
 }

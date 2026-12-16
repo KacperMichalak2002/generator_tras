@@ -13,6 +13,7 @@ import com.wsyska.kmichalak.routegenerator.routing.LoopDiagnostics;
 import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
 import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
 import com.wsyska.kmichalak.routegenerator.routing.PreferenceCost;
+import com.wsyska.kmichalak.routegenerator.routing.StartSelector;
 import com.wsyska.kmichalak.routegenerator.routing.TurnCounter;
 
 import java.io.IOException;
@@ -46,9 +47,12 @@ public final class BenchmarkDemo {
     private static final int CONCURRENT = 20;
     private static final int WARMUP = 3;
 
+    private static final double SNAP_RADIUS_M = 500;
+
     private final CsrGraph graph;
     private final SpatialIndex index;
     private final LoopPlanner planner;
+    private final StartSelector selector;
 
     private BenchmarkDemo(CsrGraph graph) {
         this.graph = graph;
@@ -56,6 +60,7 @@ public final class BenchmarkDemo {
         LoopGenerator generator = new LoopGenerator(graph, index, LoopGenerator.Options.defaults());
         this.planner = new LoopPlanner(graph, generator, CurvatureIndex.build(graph), TurnCounter.defaults(),
                 LoopPlanner.Options.defaults());
+        this.selector = new StartSelector(graph, index);
     }
 
     public static void main(String[] args) throws Exception {
@@ -91,7 +96,7 @@ public final class BenchmarkDemo {
     private List<Run> sequential(Scenario scenario, int starts) {
         Profile profile = ProfileReader.readResource("profiles/" + scenario.profileId() + ".yaml");
         EdgeCost cost = ProfileCost.of(profile, graph);
-        int[] points = randomStarts(cost, starts + WARMUP, scenario.profileId().hashCode());
+        int[] points = snapped(randomStarts(cost, starts + WARMUP, scenario.profileId().hashCode()), scenario, cost);
         for (int i = 0; i < WARMUP; i++) {
             plan(points[i], scenario, cost, profile, i);
         }
@@ -110,7 +115,7 @@ public final class BenchmarkDemo {
     private List<Run> concurrent(Scenario scenario, int rounds) throws Exception {
         Profile profile = ProfileReader.readResource("profiles/" + scenario.profileId() + ".yaml");
         EdgeCost cost = ProfileCost.of(profile, graph);
-        int[] points = randomStarts(cost, CONCURRENT * rounds, 6);
+        int[] points = snapped(randomStarts(cost, CONCURRENT * rounds, 6), scenario, cost);
         List<Run> runs = new ArrayList<>();
         ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT);
         try {
@@ -146,6 +151,22 @@ public final class BenchmarkDemo {
     private List<LoopPlanner.Variant> plan(int start, Scenario scenario, EdgeCost cost, Profile profile, long seed) {
         return planner.plan(new LoopPlanner.Request(start, scenario.km() * 1000, cost,
                 PreferenceCost.Preferences.neutral(), profile.speedKmh(), seed));
+    }
+
+    private int[] snapped(int[] points, Scenario scenario, EdgeCost cost) {
+        int moved = 0;
+        int[] result = new int[points.length];
+        for (int i = 0; i < points.length; i++) {
+            StartSelector.Start start = selector.select(graph.lat(points[i]), graph.lon(points[i]), SNAP_RADIUS_M,
+                    scenario.km() * 1000, cost).orElseThrow();
+            result[i] = start.node();
+            if (start.movedPastNearest()) {
+                moved++;
+            }
+        }
+        System.out.printf("%s: start przesunięty z zamkniętego terenu w %d z %d losowań%n",
+                scenario.requirement(), moved, points.length);
+        return result;
     }
 
     private int[] randomStarts(EdgeCost cost, int count, long seed) {

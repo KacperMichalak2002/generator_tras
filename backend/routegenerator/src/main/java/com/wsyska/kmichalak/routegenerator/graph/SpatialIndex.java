@@ -1,7 +1,9 @@
 package com.wsyska.kmichalak.routegenerator.graph;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.function.IntPredicate;
+import java.util.stream.IntStream;
 
 public final class SpatialIndex {
 
@@ -71,6 +73,40 @@ public final class SpatialIndex {
             cellNodes[next[cellOf[v]]++] = v;
         }
         return new SpatialIndex(graph, minLat, minLon, cellLat, cellLon, minCellM, rows, cols, cellStart, cellNodes);
+    }
+
+    public int[] withinRadius(double lat, double lon, double radiusM, IntPredicate accept) {
+        int r0 = (int) Math.floor((lat - minLat) / cellLat);
+        int c0 = (int) Math.floor((lon - minLon) / cellLon);
+        int reach = (int) Math.ceil(radiusM / minCellM) + 1;
+        int[] found = new int[16];
+        double[] distances = new double[16];
+        int count = 0;
+        for (int r = Math.max(0, r0 - reach); r <= Math.min(rows - 1, r0 + reach); r++) {
+            for (int c = Math.max(0, c0 - reach); c <= Math.min(cols - 1, c0 + reach); c++) {
+                int cell = r * cols + c;
+                for (int i = cellStart[cell]; i < cellStart[cell + 1]; i++) {
+                    int v = cellNodes[i];
+                    double d = GeoUtils.haversineMeters(lat, lon, graph.lat(v), graph.lon(v));
+                    if (d <= radiusM && accept.test(v)) {
+                        if (count == found.length) {
+                            found = Arrays.copyOf(found, count * 2);
+                            distances = Arrays.copyOf(distances, count * 2);
+                        }
+                        found[count] = v;
+                        distances[count] = d;
+                        count++;
+                    }
+                }
+            }
+        }
+        int[] nodes = found;
+        double[] byNode = distances;
+        return IntStream.range(0, count)
+                .boxed()
+                .sorted(Comparator.comparingDouble((Integer i) -> byNode[i]).thenComparingInt(i -> nodes[i]))
+                .mapToInt(i -> nodes[i])
+                .toArray();
     }
 
     public int nearest(double lat, double lon, double maxDistanceM) {

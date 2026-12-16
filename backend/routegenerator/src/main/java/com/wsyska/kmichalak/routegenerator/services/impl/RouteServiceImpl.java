@@ -13,6 +13,7 @@ import com.wsyska.kmichalak.routegenerator.routing.LoopDiagnostics;
 import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
 import com.wsyska.kmichalak.routegenerator.routing.PreferenceCost;
 import com.wsyska.kmichalak.routegenerator.routing.RouteMetrics;
+import com.wsyska.kmichalak.routegenerator.routing.StartSelector;
 import com.wsyska.kmichalak.routegenerator.services.RouteService;
 import com.wsyska.kmichalak.routegenerator.services.RoutingEngine;
 import org.slf4j.Logger;
@@ -68,14 +69,13 @@ public class RouteServiceImpl implements RouteService {
         }
 
         Graph graph = ready.graph();
-        int start = ready.index().nearest(request.lat(), request.lon(), properties.snapRadiusM(),
-                v -> hasUsableEdge(graph, cost, v));
-        if (start < 0) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_ROAD_NEAR_START",
-                    String.format(Locale.ROOT,
-                            "W promieniu %.0f m od punktu startu nie ma drogi dostępnej dla wybranego profilu",
-                            properties.snapRadiusM()));
-        }
+        StartSelector.Start chosen = new StartSelector(graph, ready.index())
+                .select(request.lat(), request.lon(), properties.snapRadiusM(), km * 1000, cost)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_ROAD_NEAR_START",
+                        String.format(Locale.ROOT,
+                                "W promieniu %.0f m od punktu startu nie ma drogi dostępnej dla wybranego profilu",
+                                properties.snapRadiusM())));
+        int start = chosen.node();
 
         long seed = request.seed() != null ? request.seed() : ThreadLocalRandom.current().nextLong(1, 1_000_000);
         int curviness = request.curviness() != null ? request.curviness() : DEFAULT_CURVINESS;
@@ -115,7 +115,7 @@ public class RouteServiceImpl implements RouteService {
         if (variants.isEmpty()) {
             throw noLoop(new LoopDiagnostics(graph).diagnose(start, km * 1000, cost), profile);
         }
-        return GeoJson.featureCollection(features, warnings(variants, km));
+        return GeoJson.featureCollection(features, warnings(chosen, variants, km));
     }
 
     private ApiException noLoop(LoopDiagnostics.Diagnosis diagnosis, Profile profile) {
@@ -153,8 +153,14 @@ public class RouteServiceImpl implements RouteService {
                 diagnosis.suggestedMaxKm());
     }
 
-    private List<String> warnings(List<LoopPlanner.Variant> variants, double km) {
+    private List<String> warnings(StartSelector.Start start, List<LoopPlanner.Variant> variants, double km) {
         List<String> warnings = new ArrayList<>();
+        if (start.movedPastNearest()) {
+            warnings.add(String.format(Locale.ROOT,
+                    "Start przesunięto o ok. %.0f m do drogi połączonej z resztą sieci, bo najbliższa droga "
+                            + "prowadzi tylko do zamkniętego terenu.",
+                    start.offsetM()));
+        }
         int expected = properties.variants();
         if (variants.size() < expected) {
             warnings.add(String.format(Locale.ROOT,
@@ -188,14 +194,5 @@ public class RouteServiceImpl implements RouteService {
     private static double round(double value, int decimals) {
         double scale = Math.pow(10, decimals);
         return Math.round(value * scale) / scale;
-    }
-
-    private static boolean hasUsableEdge(Graph graph, EdgeCost cost, int node) {
-        for (int e = graph.firstEdge(node); e < graph.endEdge(node); e++) {
-            if (!EdgeCost.isForbidden(cost.cost(graph, e))) {
-                return true;
-            }
-        }
-        return false;
     }
 }
