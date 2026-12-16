@@ -19,8 +19,15 @@ export type RouteParams = {
 export type RouteProperties = {
   variant?: number;
   seed?: number;
+  variantSeed?: number;
   lengthKm?: number;
   deviationPct?: number;
+  durationMin?: number;
+  turns?: number;
+  turnsPerKm?: number;
+  pavedPct?: number;
+  unpavedPct?: number;
+  unknownSurfacePct?: number;
   stroke?: string;
   "stroke-width"?: number;
   "line-opacity"?: number;

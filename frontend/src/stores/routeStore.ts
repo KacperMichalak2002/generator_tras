@@ -17,6 +17,7 @@ export type RouteOrigin = {
   subprofile: SubprofileId;
   distanceKm: number;
   start: [number, number];
+  params: RouteParams;
 };
 
 type RouteState = {

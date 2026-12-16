@@ -6,7 +6,9 @@ import com.wsyska.kmichalak.routegenerator.exceptions.ApiException;
 import com.wsyska.kmichalak.routegenerator.graph.Graph;
 import com.wsyska.kmichalak.routegenerator.routing.EdgeCost;
 import com.wsyska.kmichalak.routegenerator.routing.GeoJson;
-import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
+import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
+import com.wsyska.kmichalak.routegenerator.routing.PreferenceCost;
+import com.wsyska.kmichalak.routegenerator.routing.RouteMetrics;
 import com.wsyska.kmichalak.routegenerator.services.RouteService;
 import com.wsyska.kmichalak.routegenerator.services.RoutingEngine;
 import org.slf4j.Logger;
@@ -19,9 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.IntStream;
 
 @Service
 public class RouteServiceImpl implements RouteService {
@@ -39,6 +39,15 @@ public class RouteServiceImpl implements RouteService {
             "mtb", new Range(5, 200),
             "moto_road", new Range(20, 500),
             "moto_offroad", new Range(20, 150));
+
+    private static final Map<String, Double> SPEED_KMH = Map.of(
+            "bike_road", 25.0,
+            "gravel", 20.0,
+            "mtb", 14.0,
+            "moto_road", 60.0,
+            "moto_offroad", 30.0);
+
+    private static final int DEFAULT_CURVINESS = 50;
 
     private final RoutingEngine engine;
     private final RoutingProperties properties;
@@ -78,34 +87,39 @@ public class RouteServiceImpl implements RouteService {
         }
 
         long seed = request.seed() != null ? request.seed() : ThreadLocalRandom.current().nextLong(1, 1_000_000);
-        double distanceM = km * 1000;
-        LoopGenerator generator = ready.generator();
+        int curviness = request.curviness() != null ? request.curviness() : DEFAULT_CURVINESS;
+        PreferenceCost.Preferences preferences = new PreferenceCost.Preferences(
+                curviness / 100.0, Boolean.TRUE.equals(request.avoidMainRoads()));
+        double speedKmh = SPEED_KMH.getOrDefault(profile, 20.0);
 
         long t0 = System.nanoTime();
-        List<Optional<LoopGenerator.LoopResult>> results = IntStream.range(0, properties.variants())
-                .parallel()
-                .mapToObj(i -> generator.generate(start, distanceM, cost, seed + i))
-                .toList();
+        List<LoopPlanner.Variant> variants = ready.planner().plan(
+                new LoopPlanner.Request(start, km * 1000, cost, preferences, speedKmh, seed));
         long ms = (System.nanoTime() - t0) / 1_000_000;
 
         List<String> features = new ArrayList<>();
-        for (int i = 0; i < results.size(); i++) {
-            if (results.get(i).isEmpty()) {
-                continue;
-            }
-            LoopGenerator.LoopResult r = results.get(i).get();
+        for (int i = 0; i < variants.size(); i++) {
+            LoopPlanner.Variant v = variants.get(i);
+            RouteMetrics m = v.metrics();
             Map<String, Object> props = new LinkedHashMap<>();
             props.put("variant", i + 1);
-            props.put("seed", seed + i);
-            props.put("lengthKm", Math.round(r.lengthM()) / 1000.0);
-            props.put("deviationPct", Math.round(r.deviation() * 1000) / 10.0);
+            props.put("seed", seed);
+            props.put("variantSeed", v.seed());
+            props.put("lengthKm", round(m.lengthM() / 1000, 3));
+            props.put("deviationPct", round(v.loop().deviation() * 100, 1));
+            props.put("durationMin", Math.round(m.durationMin()));
+            props.put("turns", m.turns());
+            props.put("turnsPerKm", round(m.turnsPerKm(), 2));
+            props.put("pavedPct", round(m.pavedShare() * 100, 1));
+            props.put("unpavedPct", round(m.unpavedShare() * 100, 1));
+            props.put("unknownSurfacePct", round(m.unknownSurfaceShare() * 100, 1));
             props.put("stroke", COLORS[i % COLORS.length]);
             props.put("stroke-width", 4);
-            features.add(GeoJson.feature(graph, r.path(), props));
+            features.add(GeoJson.feature(graph, v.loop().path(), props));
         }
 
-        log.info("Pętla {} km, profil {}, ziarno {}: {}/{} wariantów w {} ms",
-                km, profile, seed, features.size(), results.size(), ms);
+        log.info("Pętla {} km, profil {}, krętość {}, ziarno {}: {} wariantów z {} kandydatów w {} ms",
+                km, profile, curviness, seed, features.size(), ready.planner().options().candidates(), ms);
 
         if (features.isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "NO_LOOP",
@@ -119,6 +133,11 @@ public class RouteServiceImpl implements RouteService {
     @Override
     public boolean isKnownSubprofile(String subprofile) {
         return DISTANCE_LIMITS_KM.containsKey(subprofile);
+    }
+
+    private static double round(double value, int decimals) {
+        double scale = Math.pow(10, decimals);
+        return Math.round(value * scale) / scale;
     }
 
     private static boolean hasUsableEdge(Graph graph, EdgeCost cost, int node) {

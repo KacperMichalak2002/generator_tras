@@ -19,6 +19,8 @@ const segment =
 function RouteForm() {
   const params = useRouteStore((s) => s.params);
   const updateParams = useRouteStore((s) => s.updateParams);
+  const start = useRouteStore((s) => s.start);
+  const setStart = useRouteStore((s) => s.setStart);
   const { generate, isPending, error } = useGenerateRoutes();
   const sub = findSubprofile(params.subprofile);
 
@@ -149,6 +151,25 @@ function RouteForm() {
 
       <div className={group}>
         <span className={label}>Start</span>
+        {start ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm">
+              {start[1].toFixed(5)}, {start[0].toFixed(5)}
+            </span>
+            <button
+              type="button"
+              onClick={() => setStart(null)}
+              className="cursor-pointer text-sm text-primary hover:underline"
+            >
+              Wyczyść
+            </button>
+          </div>
+        ) : (
+          <small className="text-muted">
+            Kliknij na mapie albo użyj przycisku lokalizacji. Bez tego trasa
+            zacznie się w Kielcach.
+          </small>
+        )}
       </div>
 
       <button

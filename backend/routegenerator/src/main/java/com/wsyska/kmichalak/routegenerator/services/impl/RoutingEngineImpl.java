@@ -6,7 +6,10 @@ import com.wsyska.kmichalak.routegenerator.graph.CsrGraph;
 import com.wsyska.kmichalak.routegenerator.graph.SpatialIndex;
 import com.wsyska.kmichalak.routegenerator.osm.GraphLoader;
 import com.wsyska.kmichalak.routegenerator.profile.ProfileCostFactory;
+import com.wsyska.kmichalak.routegenerator.routing.CurvatureIndex;
 import com.wsyska.kmichalak.routegenerator.routing.LoopGenerator;
+import com.wsyska.kmichalak.routegenerator.routing.LoopPlanner;
+import com.wsyska.kmichalak.routegenerator.routing.TurnCounter;
 import com.wsyska.kmichalak.routegenerator.services.RoutingEngine;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,9 +51,15 @@ public class RoutingEngineImpl implements RoutingEngine {
             CsrGraph graph = loaded.graph();
             SpatialIndex index = SpatialIndex.build(graph, 250);
             LoopGenerator generator = new LoopGenerator(graph, index, LoopGenerator.Options.defaults());
-            ready = new Ready(graph, index, generator, Map.copyOf(costFactory.create(graph)));
-            log.info("Graf gotowy: {} węzłów, {} krawędzi, {} ms ({})",
-                    graph.nodeCount(), graph.edgeCount(), loaded.millis(), loaded.note());
+            long t0 = System.nanoTime();
+            CurvatureIndex curvature = CurvatureIndex.build(graph);
+            long curvatureMs = (System.nanoTime() - t0) / 1_000_000;
+            LoopPlanner.Options plannerOptions = new LoopPlanner.Options(properties.variants(),
+                    Math.max(properties.variants(), properties.candidates()), 0.10, 0.6);
+            LoopPlanner planner = new LoopPlanner(graph, generator, curvature, TurnCounter.defaults(), plannerOptions);
+            ready = new Ready(graph, index, planner, Map.copyOf(costFactory.create(graph)));
+            log.info("Graf gotowy: {} węzłów, {} krawędzi, {} ms ({}), krętość odcinków {} ms",
+                    graph.nodeCount(), graph.edgeCount(), loaded.millis(), loaded.note(), curvatureMs);
         } catch (Exception e) {
             error = e.getMessage();
             log.error("Nie udało się wczytać grafu z {}", pbf.toAbsolutePath(), e);

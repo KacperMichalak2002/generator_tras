@@ -2,6 +2,7 @@ import {
   GeolocateControl,
   LngLatBounds,
   MapLibreMap,
+  Marker,
   NavigationControl,
   setWorkerUrl,
   type GeoJSONSource,
@@ -49,7 +50,9 @@ function highlight(
 function MapView() {
   const routes = useRouteStore((s) => s.routes);
   const selectedVariant = useRouteStore((s) => s.selectedVariant);
+  const start = useRouteStore((s) => s.start);
   const containerRef = useRef<HTMLDivElement>(null);
+  const markerRef = useRef<Marker | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
 
   useEffect(() => {
@@ -82,12 +85,21 @@ function MapView() {
       geolocateButton?.classList.toggle(GEOLOCATE_WAITING, waiting);
 
     geolocateButton?.addEventListener("click", () => setWaiting(true));
-    geolocate.on("geolocate", () => setWaiting(false));
+    geolocate.on("geolocate", (e) => {
+      setWaiting(false);
+      useRouteStore
+        .getState()
+        .setStart([e.coords.longitude, e.coords.latitude]);
+    });
     geolocate.on("outofmaxbounds", () => setWaiting(false));
     geolocate.on("error", (e) => {
       setWaiting(false);
       console.warn("Nie udało się pobrać lokalizacji:", e.message);
     });
+
+    instance.on("click", (e) =>
+      useRouteStore.getState().setStart(e.lngLat.toArray()),
+    );
 
     instance.on("load", () => {
       instance.addSource(ROUTES_SOURCE, { type: "geojson", data: EMPTY });
@@ -107,6 +119,23 @@ function MapView() {
 
     return () => instance.remove();
   }, []);
+
+  useEffect(() => {
+    if (!map) return;
+    if (!start) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      return;
+    }
+    if (!markerRef.current) {
+      const marker = new Marker({ color: "#1a73e8", draggable: true });
+      marker.on("dragend", () =>
+        useRouteStore.getState().setStart(marker.getLngLat().toArray()),
+      );
+      markerRef.current = marker;
+    }
+    markerRef.current.setLngLat(start).addTo(map);
+  }, [map, start]);
 
   useEffect(() => {
     if (!map) return;

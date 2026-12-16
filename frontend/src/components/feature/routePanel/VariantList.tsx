@@ -1,6 +1,11 @@
-import { faCheck, faFloppyDisk } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCheck,
+  faFloppyDisk,
+  faRotateRight,
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link } from "react-router";
+import useGenerateRoutes from "../../../hooks/useGenerateRoutes";
 import useSaveRoute from "../../../hooks/useSaveRoute";
 import { useAuthStore } from "../../../stores/authStore";
 import { useRouteStore, type RouteOrigin } from "../../../stores/routeStore";
@@ -13,6 +18,41 @@ const DEFAULT_COLOR = "#1a73e8";
 
 function formatKm(km: number): string {
   return km.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
+}
+
+function plural(n: number, one: string, few: string, many: string): string {
+  if (n === 1) return one;
+  const lastTwo = n % 100;
+  const last = n % 10;
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return few;
+  return many;
+}
+
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+function metrics(properties: RouteFeature["properties"]): string[] {
+  const { durationMin, turns, turnsPerKm, pavedPct, unpavedPct } = properties;
+  const parts: string[] = [];
+  if (durationMin !== undefined) parts.push(formatDuration(durationMin));
+  if (turns !== undefined) {
+    const label = plural(turns, "zakręt", "zakręty", "zakrętów");
+    parts.push(
+      turnsPerKm !== undefined
+        ? `${turns} ${label} (${formatKm(turnsPerKm)}/km)`
+        : `${turns} ${label}`,
+    );
+  }
+  if (pavedPct !== undefined && unpavedPct !== undefined) {
+    parts.push(
+      `utwardzona ${Math.round(pavedPct)}%, nieutwardzona ${Math.round(unpavedPct)}%`,
+    );
+  }
+  return parts;
 }
 
 function defaultName(origin: RouteOrigin, km: number): string {
@@ -30,6 +70,7 @@ function VariantList() {
   const markVariantSaved = useRouteStore((s) => s.markVariantSaved);
   const user = useAuthStore((s) => s.user);
   const saveRoute = useSaveRoute();
+  const { regenerate, isPending, error } = useGenerateRoutes();
 
   if (!routes || routes.features.length === 0) return null;
 
@@ -62,11 +103,25 @@ function VariantList() {
 
   return (
     <section className="mt-5 border-t border-line pt-4">
-      <h2 className="mb-2 text-sm font-semibold">Warianty</h2>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">Warianty</h2>
+        {origin && (
+          <button
+            type="button"
+            onClick={() => regenerate(origin)}
+            disabled={isPending}
+            className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm hover:border-primary hover:text-primary disabled:cursor-wait disabled:opacity-60"
+          >
+            <FontAwesomeIcon icon={faRotateRight} spin={isPending} />
+            Inna trasa
+          </button>
+        )}
+      </div>
       <ul className="flex flex-col gap-1.5">
         {routes.features.map((feature, index) => {
           const { lengthKm, deviationPct, stroke, variant } =
             feature.properties;
+          const details = metrics(feature.properties);
           return (
             <li key={index} className="flex items-center gap-2">
               <button
@@ -82,16 +137,25 @@ function VariantList() {
                   className="size-3 shrink-0 rounded-full"
                   style={{ backgroundColor: stroke ?? DEFAULT_COLOR }}
                 />
-                <span className="font-semibold">
-                  {lengthKm !== undefined
-                    ? `${formatKm(lengthKm)} km`
-                    : `Wariant ${variant ?? index + 1}`}
-                </span>
-                {deviationPct !== undefined && (
-                  <span className="text-sm text-muted">
-                    odchyłka {formatKm(deviationPct)}%
+                <span className="flex min-w-0 flex-col">
+                  <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-semibold">
+                      {lengthKm !== undefined
+                        ? `${formatKm(lengthKm)} km`
+                        : `Wariant ${variant ?? index + 1}`}
+                    </span>
+                    {deviationPct !== undefined && (
+                      <span className="text-sm text-muted">
+                        odchyłka {formatKm(deviationPct)}%
+                      </span>
+                    )}
                   </span>
-                )}
+                  {details.map((d) => (
+                    <span key={d} className="text-xs text-muted">
+                      {d}
+                    </span>
+                  ))}
+                </span>
               </button>
               {user && origin && (
                 <button
@@ -120,6 +184,11 @@ function VariantList() {
           >
             Zaloguj się, aby zapisać
           </Link>
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-600">
+          {error.message}
         </p>
       )}
       {saveRoute.error && (
